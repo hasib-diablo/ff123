@@ -37,11 +37,11 @@ from Crypto.Util.Padding import pad
 from protobuf_decoder.protobuf_decoder import Parser
 from message_ids import MESSAGE_ID_TO_NAME
 try:
-    import BZTeam_pb2 as DIABLO_XT
-    import BZFF_pb2 as DIABLO_X
+    import BZTeam_pb2 as BZ_XT
+    import BZFF_pb2 as BZ_X
 except ImportError:
-    import DIABLO_XT
-    import DIABLO_X
+    import BZ_XT
+    import BZ_X
 import thunderFF_pb2
 try:
     import reqClan_pb2
@@ -217,7 +217,7 @@ def _gen_veraddr():
     Ver = d['latest_release_version']
     LoginBp = d['server_url'].replace('https://', '').replace('http://', '').rstrip('/')
     return (Ver, Ob, LoginBp)
-GEN_NAME_PREFIX = 'DIABLO_'
+GEN_NAME_PREFIX = 'BZ_'
 
 def _gen_name():
     chars = string.ascii_lowercase + string.digits
@@ -784,7 +784,7 @@ def cache_get(uid):
                         if str(a.get('uid')) == str(uid):
                             jwt = a.get('jwt_token') or a.get('token')
                             if jwt:
-                                e = {'account_id': int(a.get('account_id') or uid), 'nickname': a.get('nickname') or a.get('name') or f'DIABLO_{str(uid)[-4:]}', 'region': a.get('region', 'BD'), 'level': int(a.get('level', 2) or 2), 'exp': int(a.get('exp', 48) or 48), 'likes': 0, 'token': jwt, 'server_time': int(a.get('server_time') or time.time()), 'aes_ak': bytes.fromhex(a['aes_ak']) if a.get('aes_ak') and isinstance(a['aes_ak'], str) else a.get('aes_ak') or AES_KEY, 'iv_i': bytes.fromhex(a['iv_i']) if a.get('iv_i') and isinstance(a['iv_i'], str) else a.get('iv_i') or AES_IV, 'functional_addrs': a.get('functional_addrs') or '202.81.106.94:39699', 'informational_addrs': a.get('informational_addrs') or '202.81.106.13:39801', 'release_version': 'OB55', 'client_version': '1.132.21', 'server_url': a.get('server_url') or 'https://clientbp.ppmainecoonghj.com', 'login_host': a.get('server_url') or 'https://clientbp.ppmainecoonghj.com', 'login_payload_data': b'', 'auth_type': 'guest', 'auth_uid': str(uid), 'auth_password': a.get('password', ''), 'access_token': a.get('access_token', ''), 'cached_at': time.time()}
+                                e = {'account_id': int(a.get('account_id') or uid), 'nickname': a.get('nickname') or a.get('name') or f'BZ_{str(uid)[-4:]}', 'region': a.get('region', 'BD'), 'level': int(a.get('level', 2) or 2), 'exp': int(a.get('exp', 48) or 48), 'likes': 0, 'token': jwt, 'server_time': int(a.get('server_time') or time.time()), 'aes_ak': bytes.fromhex(a['aes_ak']) if a.get('aes_ak') and isinstance(a['aes_ak'], str) else a.get('aes_ak') or AES_KEY, 'iv_i': bytes.fromhex(a['iv_i']) if a.get('iv_i') and isinstance(a['iv_i'], str) else a.get('iv_i') or AES_IV, 'functional_addrs': a.get('functional_addrs') or '202.81.106.94:39699', 'informational_addrs': a.get('informational_addrs') or '202.81.106.13:39801', 'release_version': 'OB55', 'client_version': '1.132.21', 'server_url': a.get('server_url') or 'https://clientbp.ppmainecoonghj.com', 'login_host': a.get('server_url') or 'https://clientbp.ppmainecoonghj.com', 'login_payload_data': b'', 'auth_type': 'guest', 'auth_uid': str(uid), 'auth_password': a.get('password', ''), 'access_token': a.get('access_token', ''), 'cached_at': time.time()}
                                 cache[str(uid)] = e
                                 break
             except Exception:
@@ -802,7 +802,7 @@ def cache_get(uid):
                                     if str(a.get('uid')) == str(uid):
                                         jwt = a.get('jwt_token') or a.get('token')
                                         if jwt:
-                                            e = {'account_id': int(a.get('account_id') or uid), 'nickname': a.get('nickname') or a.get('name') or f'DIABLO_{str(uid)[-4:]}', 'region': tdata.get('region', 'BD'), 'level': int(a.get('level', 2) or 2), 'exp': int(a.get('exp', 48) or 48), 'likes': 0, 'token': jwt, 'server_time': int(a.get('server_time') or time.time()), 'aes_ak': bytes.fromhex(a['aes_ak']) if a.get('aes_ak') and isinstance(a['aes_ak'], str) else a.get('aes_ak') or AES_KEY, 'iv_i': bytes.fromhex(a['iv_i']) if a.get('iv_i') and isinstance(a['iv_i'], str) else a.get('iv_i') or AES_IV, 'functional_addrs': a.get('functional_addrs') or '202.81.106.94:39699', 'informational_addrs': a.get('informational_addrs') or '202.81.106.13:39801', 'release_version': 'OB55', 'client_version': '1.132.21', 'server_url': a.get('server_url') or 'https://clientbp.ppmainecoonghj.com', 'login_host': a.get('server_url') or 'https://clientbp.ppmainecoonghj.com', 'login_payload_data': b'', 'auth_type': 'guest', 'auth_uid': str(uid), 'auth_password': a.get('password', ''), 'access_token': a.get('access_token', ''), 'cached_at': time.time()}
+                                            e = {'account_id': int(a.get('account_id') or uid), 'nickname': a.get('nickname') or a.get('name') or f'BZ_{str(uid)[-4:]}', 'region': tdata.get('region', 'BD'), 'level': int(a.get('level', 2) or 2), 'exp': int(a.get('exp', 48) or 48), 'likes': 0, 'token': jwt, 'server_time': int(a.get('server_time') or time.time()), 'aes_ak': bytes.fromhex(a['aes_ak']) if a.get('aes_ak') and isinstance(a['aes_ak'], str) else a.get('aes_ak') or AES_KEY, 'iv_i': bytes.fromhex(a['iv_i']) if a.get('iv_i') and isinstance(a['iv_i'], str) else a.get('iv_i') or AES_IV, 'functional_addrs': a.get('functional_addrs') or '202.81.106.94:39699', 'informational_addrs': a.get('informational_addrs') or '202.81.106.13:39801', 'release_version': 'OB55', 'client_version': '1.132.21', 'server_url': a.get('server_url') or 'https://clientbp.ppmainecoonghj.com', 'login_host': a.get('server_url') or 'https://clientbp.ppmainecoonghj.com', 'login_payload_data': b'', 'auth_type': 'guest', 'auth_uid': str(uid), 'auth_password': a.get('password', ''), 'access_token': a.get('access_token', ''), 'cached_at': time.time()}
                                             cache[str(uid)] = e
                                             break
                                 if e:
@@ -1653,7 +1653,7 @@ BR_HEX = '080112800a0a010110013a110a044944433110aa011a064555524f50453a100a044944
 async def start_game_battle_royale(region, client_version, writer, key, iv):
     packet = bytes.fromhex(BR_HEX)
     try:
-        proto = DIABLO_X.StartMatch()
+        proto = BZ_X.StartMatch()
         proto.ParseFromString(packet)
         if hasattr(proto.main, 'region_list') and len(proto.main.region_list) > 0:
             proto.main.region_list[0].region = region
@@ -4541,7 +4541,7 @@ def load_accounts():
 
 async def main():
     global TEAM_BOTS, USER_GAME_UID, CLAN_ID, AUTO_JOIN_CLAN, GEN_NAME_PREFIX
-    print_colored('DIABLO BR RANK GLORY BOT')
+    print_colored('BZ BR RANK GLORY BOT')
     loop = asyncio.get_running_loop()
 
     async def _ask(prompt: str) -> str:
@@ -4571,7 +4571,7 @@ async def main():
     _accs = load_accounts()
     if len(_accs) < TEAM_BOTS:
         _need = TEAM_BOTS - len(_accs)
-        _pfx = await _ask('Bot naam prefix (khali = DIABLO_): ')
+        _pfx = await _ask('Bot naam prefix (khali = BZ_): ')
         if _pfx:
             GEN_NAME_PREFIX = _pfx if _pfx.endswith('_') else _pfx + '_'
         print_info(f'[GEN] accounts {len(_accs)}/{TEAM_BOTS} - {_need} naye {GEN_NAME_PREFIX}xxxx accounts ban rahe...')

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # ==============================================================================
 #  DIABLO BR RANK GLORY — Master Web System & Core Automation
-#  Brand: BZ | Mode: Battle Royale (BR Rank Glory) | Architecture: AIOHTTP Web
+#  Brand: DIABLO | Mode: Battle Royale (BR Rank Glory) | Architecture: AIOHTTP Web
 # ==============================================================================
 
 import asyncio
@@ -62,8 +62,8 @@ from Crypto.Util.Padding import pad, unpad
 import httpx
 from protobuf_decoder.protobuf_decoder import Parser
 
-import BZFF_pb2
-import BZTeam_pb2
+import DIABLOFF_pb2
+import DIABLOTeam_pb2
 import thunderFF_pb2
 import StartMatch_pb2
 import reqClan_pb2
@@ -477,8 +477,8 @@ def save_users(users: dict):
 def load_coupons() -> dict:
     if not os.path.exists(COUPONS_FILE):
         default_coupons = {
-            "DIABLO-PRO-GLORY": {"credits": 500, "created": time.time(), "used_by": None},
-            "DIABLO-WELCOME": {"credits": 50, "created": time.time(), "used_by": None},
+            "DIABLO-HASIB-GLORY": {"credits": 500, "created": time.time(), "used_by": None},
+            "DIABLO-HASIB": {"credits": 50, "created": time.time(), "used_by": None},
         }
         save_coupons(default_coupons)
         return default_coupons
@@ -1064,7 +1064,7 @@ async def send_keep_alive(region="BD") -> bytes:
         return bytes.fromhex("0219")
 
 
-# ==================== BZ BR RANK SQUAD PACKETS ====================
+# ==================== DIABLO BR RANK SQUAD PACKETS ====================
 _BRR_14_1 = "08FBA33B0522052002041B0222220007000C00010004000547E265AE1080779546762514110104076fa2e8770e748c3f6a68ed75000000ff08080500cacfa16d"
 _BRR_14_3 = "0107090a0b120f19202729"
 _BRR_14_7 = "1002"
@@ -1192,7 +1192,7 @@ BR_HEX = (
 async def start_game_battle_royale(region: str, client_version: str, writer: asyncio.StreamWriter, key: bytes, iv: bytes):
     packet = bytes.fromhex(BR_HEX)
     try:
-        proto = BZFF_pb2.StartMatch()
+        proto = DIABLOFF_pb2.StartMatch()
         proto.ParseFromString(packet)
         if hasattr(proto, "main") and hasattr(proto.main, "region_list") and len(proto.main.region_list) > 0:
             proto.main.region_list[0].region = region
@@ -1913,7 +1913,7 @@ async def run_account_worker(account_data: dict, auth_uid: str, region_override:
             bot_state.log(f"[TEAM {group_id}] {uid_str} is Squad Leader! Creating BR squad...", "success")
             await asyncio.sleep(TEAM_READY_DELAY)
 
-            # Send BZ BR Ranked Create Team Packet
+            # Send DIABLO BR Ranked Create Team Packet
             pkt = DIABLO_create_team(key, iv, region=region)
             if not writer.is_closing():
                 writer.write(pkt)
@@ -1978,7 +1978,7 @@ async def run_account_worker(account_data: dict, auth_uid: str, region_override:
         bot_state.register_writer(uid_str, writer)
         optimize_tcp_socket(writer.get_extra_info("socket"))
 
-        # Send TCP Online startup token packet (identical to BZFASTGG reference logic)
+        # Send TCP Online startup token packet (identical to DIABLOFASTGG reference logic)
         tcp_online = await build_tcp_startup_packet(
             account_id=account_id,
             token=account_data.get("token") or "",
@@ -3986,4 +3986,4 @@ if __name__ == "__main__":
     try:
         asyncio.run(main())
     except KeyboardInterrupt:
-        print_warning("BZ Web System stopped.")
+        print_warning("DIABLO Web System stopped.")
