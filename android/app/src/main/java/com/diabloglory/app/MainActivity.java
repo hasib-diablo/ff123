@@ -81,7 +81,7 @@ public class MainActivity extends Activity {
         scrollUp.setPadding(10, 0, 10, 0);
         scrollUp.setContentDescription("Scroll home up");
         scrollUp.setOnClickListener(v -> {
-            if (webView != null) webView.smoothScrollBy(0, -Math.max(450, webView.getHeight() * 3 / 4));
+            if (webView != null) webView.scrollBy(0, -Math.max(450, webView.getHeight() * 3 / 4));
         });
         toolbar.addView(scrollUp, new LinearLayout.LayoutParams(42, 42));
 
@@ -94,7 +94,7 @@ public class MainActivity extends Activity {
         scrollDown.setPadding(10, 0, 10, 0);
         scrollDown.setContentDescription("Scroll home down");
         scrollDown.setOnClickListener(v -> {
-            if (webView != null) webView.smoothScrollBy(0, Math.max(450, webView.getHeight() * 3 / 4));
+            if (webView != null) webView.scrollBy(0, Math.max(450, webView.getHeight() * 3 / 4));
         });
         LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(42, 42);
         scrollParams.setMargins(5, 0, 5, 0);
