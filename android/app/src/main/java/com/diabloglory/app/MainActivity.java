@@ -1,13 +1,16 @@
 package com.diabloglory.app;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
-import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
-import android.text.InputType;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.webkit.CookieManager;
@@ -19,20 +22,23 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.net.HttpURLConnection;
+import java.net.URL;
+
 public class MainActivity extends Activity {
-    private static final String PREFS = "diablo_glory";
-    private static final String URL_KEY = "backend_url";
-    private static final String DEFAULT_URL = "http://127.0.0.1:20000/";
+    private static final String LOCAL_URL = "http://127.0.0.1:20000/";
     private static final int FILE_CHOOSER_REQUEST = 4102;
+    private static final int NOTIFICATION_REQUEST = 4103;
     private WebView webView;
     private TextView serverLabel;
+    private Button serverButton;
     private ValueCallback<Uri[]> fileCallback;
-    private String appOrigin;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private volatile boolean pageLoaded = false;
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -55,14 +61,15 @@ public class MainActivity extends Activity {
         brand.setTypeface(null, android.graphics.Typeface.BOLD);
         toolbar.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
 
-        Button serverButton = new Button(this);
-        serverButton.setText("BACKEND");
+        serverButton = new Button(this);
+        serverButton.setText("STARTING...");
         serverButton.setTextSize(11);
-        serverButton.setOnClickListener(v -> showBackendDialog());
+        serverButton.setOnClickListener(v -> showServerActions());
         toolbar.addView(serverButton, new LinearLayout.LayoutParams(-2, -2));
         root.addView(toolbar, new LinearLayout.LayoutParams(-1, -2));
 
         serverLabel = new TextView(this);
+        serverLabel.setText("PHONE BACKEND  •  Starting local engine...");
         serverLabel.setTextColor(android.graphics.Color.LTGRAY);
         serverLabel.setTextSize(11);
         serverLabel.setPadding(14, 5, 14, 5);
@@ -85,15 +92,22 @@ public class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                // Keep the home page vertically scrollable inside the Android app.
                 view.evaluateJavascript("(function(){var s=document.getElementById('diablo-apk-scroll-fix');if(!s){s=document.createElement('style');s.id='diablo-apk-scroll-fix';document.head.appendChild(s);}s.textContent='html{overflow-y:auto!important;overscroll-behavior-y:auto!important;}body{overflow-y:auto!important;min-height:100vh!important;height:auto!important;-webkit-overflow-scrolling:touch!important;}';})();", null);
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
-                if (sameOrigin(uri)) return false;
+                if ("127.0.0.1".equals(uri.getHost()) || "localhost".equals(uri.getHost())) return false;
                 try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); }
                 catch (ActivityNotFoundException ignored) { }
                 return true;
+            }
+            @Override public void onReceivedError(WebView view, WebResourceRequest request, android.webkit.WebResourceError error) {
+                super.onReceivedError(view, request, error);
+                if (request.isForMainFrame()) {
+                    pageLoaded = false;
+                    serverLabel.setText("PHONE BACKEND  •  Connecting...");
+                    handler.postDelayed(MainActivity.this::waitForServer, 1500);
+                }
             }
         });
         webView.setWebChromeClient(new WebChromeClient() {
@@ -116,49 +130,76 @@ public class MainActivity extends Activity {
         root.addView(webView, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
 
-        String saved = getPreferences(MODE_PRIVATE).getString(URL_KEY, DEFAULT_URL);
-        loadBackend(saved);
-        if (getPreferences(MODE_PRIVATE).getBoolean("first_run", true)) {
-            getPreferences(MODE_PRIVATE).edit().putBoolean("first_run", false).apply();
-            showBackendDialog();
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFICATION_REQUEST);
         }
+        startBackendService();
+        waitForServer();
     }
 
-    private boolean sameOrigin(Uri uri) {
-        Uri base = Uri.parse(appOrigin == null ? DEFAULT_URL : appOrigin);
-        return base.getScheme() != null && base.getScheme().equalsIgnoreCase(uri.getScheme())
-            && base.getHost() != null && base.getHost().equalsIgnoreCase(uri.getHost())
-            && base.getPort() == uri.getPort();
+    private void startBackendService() {
+        Intent service = new Intent(this, BackendService.class);
+        service.setAction(BackendService.ACTION_START);
+        if (Build.VERSION.SDK_INT >= 26) startForegroundService(service);
+        else startService(service);
     }
 
-    private void loadBackend(String raw) {
-        String url = raw == null ? "" : raw.trim();
-        if (url.isEmpty()) url = DEFAULT_URL;
-        if (!url.matches("(?i)^https?://.+")) url = "http://" + url;
-        if (!url.endsWith("/")) url += "/";
-        Uri parsed = Uri.parse(url);
-        if (parsed.getHost() == null) {
-            Toast.makeText(this, "Invalid backend address", Toast.LENGTH_LONG).show();
-            return;
-        }
-        appOrigin = url;
-        getPreferences(MODE_PRIVATE).edit().putString(URL_KEY, url).apply();
-        serverLabel.setText("SERVER  •  " + url);
-        webView.loadUrl(url);
+    private void waitForServer() {
+        new Thread(() -> {
+            for (int i = 0; i < 90 && !isFinishing(); i++) {
+                HttpURLConnection connection = null;
+                try {
+                    connection = (HttpURLConnection) new URL(LOCAL_URL + "api/ping").openConnection();
+                    connection.setConnectTimeout(700);
+                    connection.setReadTimeout(700);
+                    connection.setRequestMethod("GET");
+                    if (connection.getResponseCode() >= 200 && connection.getResponseCode() < 500) {
+                        runOnUiThread(() -> {
+                            if (webView != null && !pageLoaded) {
+                                pageLoaded = true;
+                                serverButton.setText("SERVER • ON");
+                                serverLabel.setText("PHONE BACKEND  •  http://127.0.0.1:20000");
+                                webView.loadUrl(LOCAL_URL);
+                            }
+                        });
+                        return;
+                    }
+                } catch (Exception ignored) {
+                } finally {
+                    if (connection != null) connection.disconnect();
+                }
+                try { Thread.sleep(1000); } catch (InterruptedException e) { return; }
+            }
+            runOnUiThread(() -> {
+                if (!pageLoaded) {
+                    serverButton.setText("RETRY SERVER");
+                    serverLabel.setText("Backend did not start. Tap RETRY SERVER.");
+                }
+            });
+        }).start();
     }
 
-    private void showBackendDialog() {
-        EditText input = new EditText(this);
-        input.setSingleLine(true);
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        input.setHint("http://127.0.0.1:20000/");
-        input.setText(getPreferences(MODE_PRIVATE).getString(URL_KEY, DEFAULT_URL));
+    private void showServerActions() {
         new AlertDialog.Builder(this)
-            .setTitle("Connect to DIABLO backend")
-            .setMessage("Phone backend: http://127.0.0.1:20000/\nPC backend: http://YOUR-PC-LAN-IP:20000/\nOnline server: use your HTTPS URL")
-            .setView(input)
-            .setNegativeButton("Cancel", (d, w) -> { })
-            .setPositiveButton("CONNECT", (d, w) -> loadBackend(input.getText().toString()))
+            .setTitle("DIABLO GLORY Backend")
+            .setItems(new String[]{"Restart phone backend", "Stop backend"}, (dialog, which) -> {
+                if (which == 0) {
+                    Intent stop = new Intent(this, BackendService.class);
+                    stop.setAction(BackendService.ACTION_STOP);
+                    startService(stop);
+                    handler.postDelayed(this::startBackendService, 1200);
+                    pageLoaded = false;
+                    serverLabel.setText("PHONE BACKEND  •  Restarting...");
+                    handler.postDelayed(this::waitForServer, 1800);
+                } else {
+                    Intent stop = new Intent(this, BackendService.class);
+                    stop.setAction(BackendService.ACTION_STOP);
+                    startService(stop);
+                    serverButton.setText("SERVER • OFF");
+                    serverLabel.setText("PHONE BACKEND  •  Stopped");
+                }
+            })
+            .setNegativeButton("Cancel", null)
             .show();
     }
 
