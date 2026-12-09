@@ -119,6 +119,18 @@ public class MainActivity extends Activity {
         webView.setVerticalScrollBarEnabled(true);
         webView.setHorizontalScrollBarEnabled(false);
         webView.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
+        webView.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
+        webView.setNestedScrollingEnabled(true);
+        // Keep vertical drag gestures inside the WebView.
+        webView.setOnTouchListener((v, event) -> {
+            if (event.getActionMasked() == android.view.MotionEvent.ACTION_MOVE) {
+                if (v.getParent() != null) v.getParent().requestDisallowInterceptTouchEvent(true);
+            } else if (event.getActionMasked() == android.view.MotionEvent.ACTION_UP ||
+                       event.getActionMasked() == android.view.MotionEvent.ACTION_CANCEL) {
+                if (v.getParent() != null) v.getParent().requestDisallowInterceptTouchEvent(false);
+            }
+            return false;
+        });
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -131,7 +143,7 @@ public class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                view.evaluateJavascript("(function(){var s=document.getElementById('diablo-apk-scroll-fix');if(!s){s=document.createElement('style');s.id='diablo-apk-scroll-fix';document.head.appendChild(s);}s.textContent='html{height:auto!important;min-height:100%!important;overflow-x:hidden!important;overflow-y:auto!important;}body{display:block!important;position:relative!important;height:auto!important;min-height:100vh!important;max-height:none!important;overflow-x:hidden!important;overflow-y:auto!important;padding-bottom:110px!important;-webkit-overflow-scrolling:touch!important;touch-action:pan-y!important;}body *{touch-action:pan-y pinch-zoom;}#app,.app,.shell,.main,.main-content,.content,.page,.dashboard,.dashboard-content,.container,.tab-page,.tab-content,.tab-container{height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;}';document.documentElement.style.height='auto';document.documentElement.style.overflowY='auto';document.body.style.height='auto';document.body.style.overflowY='auto';document.body.style.webkitOverflowScrolling='touch';})();", null);
+                view.evaluateJavascript("(function(){var s=document.getElementById('diablo-apk-scroll-fix');if(!s){s=document.createElement('style');s.id='diablo-apk-scroll-fix';document.head.appendChild(s);}s.textContent='html{height:auto!important;min-height:100%!important;overflow-x:hidden!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch!important;}body{height:auto!important;min-height:100vh!important;max-height:none!important;overflow-x:hidden!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch!important;touch-action:pan-y!important;}';var root=document.scrollingElement||document.documentElement;root.style.overflowY='auto';root.style.webkitOverflowScrolling='touch';})();", null);
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
