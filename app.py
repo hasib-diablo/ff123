@@ -73,8 +73,8 @@ from message_ids import MESSAGE_ID_TO_NAME
 from guest_generator import AccountGenerator, build_login_and_data_payloads
 
 # ==================== CONFIGURATION ====================
-CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
-WEB_HOST = "0.0.0.0"
+CURRENT_DIR = os.environ.get("DIABLO_BASE_DIR") or os.path.dirname(os.path.abspath(__file__))
+WEB_HOST = os.environ.get("DIABLO_WEB_HOST", "0.0.0.0")
 WEB_PORT = int(os.environ.get("PORT", 20000))
 
 # Mount a Railway Volume at /data and set DATA_DIR=/data.
@@ -3894,6 +3894,24 @@ async def api_admin_history(request):
     return aiohttp.web.json_response({"ok": True, "history": rows[:500]})
 
 
+# Android/embedded runtime shutdown bridge. The foreground Android service calls
+# request_shutdown() from Java; the asyncio loop then cancels bot workers cleanly.
+_RUNTIME_LOOP = None
+_RUNTIME_SHUTDOWN_EVENT = None
+
+
+def request_shutdown():
+    loop = _RUNTIME_LOOP
+    event = _RUNTIME_SHUTDOWN_EVENT
+    if loop is not None and event is not None:
+        try:
+            loop.call_soon_threadsafe(event.set)
+            return True
+        except Exception:
+            return False
+    return False
+
+
 # ==================== WEB APPLICATION INITIALIZATION ====================
 def create_web_app() -> aiohttp.web.Application:
     app = aiohttp.web.Application()
@@ -3967,6 +3985,9 @@ def create_web_app() -> aiohttp.web.Application:
 
 
 async def main():
+    global _RUNTIME_LOOP, _RUNTIME_SHUTDOWN_EVENT
+    _RUNTIME_LOOP = asyncio.get_running_loop()
+    _RUNTIME_SHUTDOWN_EVENT = asyncio.Event()
     print_colored("========================================================", Colors.MAGENTA)
     print_colored("          J X E   B R   R A N K   G L O R Y             ", Colors.MAGENTA)
     print_colored("        Modern Web System - Free Fire Automation        ", Colors.CYAN)
@@ -4061,8 +4082,18 @@ async def main():
                     bot_state.account_workers[uid] = task
                     print_success(f"Autoloaded squad bot UID: {uid} | Clan: {clan}")
 
-    while True:
-        await asyncio.sleep(3600)
+    try:
+        if _RUNTIME_SHUTDOWN_EVENT is not None:
+            await _RUNTIME_SHUTDOWN_EVENT.wait()
+    finally:
+        print_warning("Stopping DIABLO backend and bot workers...")
+        _workers = [t for t in list(bot_state.account_workers.values()) if t is not None and not t.done()]
+        for _task in _workers:
+            _task.cancel()
+        if _workers:
+            await asyncio.gather(*_workers, return_exceptions=True)
+        await runner.cleanup()
+        print_success("DIABLO backend stopped cleanly.")
 
 
 if __name__ == "__main__":
