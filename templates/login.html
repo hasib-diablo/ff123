@@ -95,13 +95,23 @@ function switchTab(m, btn){
   document.getElementById("confirm-field").style.display=registering?"block":"none";
   document.getElementById("confirm").required=registering;
   document.getElementById("form-heading").textContent=registering?"Create your account":"Welcome back";
-  document.getElementById("form-subheading").textContent=registering?"Join the Diablo Glory control center.":"Sign in to continue to your workspace.";
+  document.getElementById("form-subheading").textContent=registering?"One account per device. New accounts receive 4 credits.":"Sign in to continue to your workspace.";
   document.getElementById("err").textContent="";
 }
 function togglePassword(id,btn){
   const input=document.getElementById(id);
   input.type=input.type==="password"?"text":"password";
   btn.innerHTML=input.type==="password"?'<i class="fa-regular fa-eye"></i>':'<i class="fa-regular fa-eye-slash"></i>';
+}
+async function getDeviceFingerprint(){
+  const canvas=document.createElement("canvas");
+  const ctx=canvas.getContext("2d");
+  ctx.textBaseline="top";ctx.font="14px Arial";ctx.fillText("DIABLO-GLORY-device-check-2026",3,7);
+  const canvasMark=canvas.toDataURL();
+  const parts=[navigator.userAgent,navigator.platform,navigator.language,(navigator.languages||[]).join(","),Intl.DateTimeFormat().resolvedOptions().timeZone,screen.width+"x"+screen.height+"x"+screen.colorDepth,String(navigator.hardwareConcurrency||0),String(navigator.deviceMemory||0),String(navigator.maxTouchPoints||0),canvasMark].join("|");
+  if(!window.crypto||!crypto.subtle)throw new Error("Secure device verification requires HTTPS.");
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(parts));
+  return Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,"0")).join("");
 }
 async function submitForm(e){
   e.preventDefault();
@@ -113,11 +123,12 @@ async function submitForm(e){
   if(mode==="register" && password!==document.getElementById("confirm").value){err.textContent="Passwords do not match.";return;}
   submit.disabled=true;
   try{
-    const r=await fetch("/api/auth/"+mode,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,password})});
+    const deviceId=await getDeviceFingerprint();
+    const r=await fetch("/api/auth/"+mode,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,password,device_id:deviceId})});
     const d=await r.json();
     if(d.ok){
       if(mode==="register"){
-        const r2=await fetch("/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,password})});
+        const r2=await fetch("/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,password,device_id:deviceId})});
         const d2=await r2.json();
         if(d2.ok){location.href="/dashboard";return;}
         err.textContent=d2.error||"Account created, but automatic sign-in failed.";
