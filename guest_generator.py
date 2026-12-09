@@ -35,8 +35,9 @@ except Exception:
     pass
 
 # ==================== CONFIG ====================
-CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
-ACCOUNTS_FILE = os.path.join(CURRENT_DIR, "accounts.json")
+CURRENT_DIR = os.environ.get("DIABLO_BASE_DIR") or os.path.dirname(os.path.abspath(__file__))
+_DATA_DIR = os.environ.get("DIABLO_DATA_DIR") or CURRENT_DIR
+ACCOUNTS_FILE = os.path.join(_DATA_DIR, "accounts.json")
 
 
 class Config:
@@ -233,7 +234,7 @@ def create_proto(fields: Dict[Any, Any]) -> bytes:
     return bytes(buf)
 
 _FIELD_102_BYTES = create_proto({8: 3602980918476556118})
-DEVICES_FILE = os.path.join(CURRENT_DIR, "devices.json")
+DEVICES_FILE = os.path.join(_DATA_DIR, "devices.json")
 _FILE_LOCK = threading.Lock()
 
 def _save_device_entry(uid_key: str, device_id: str, client_ip: str, dev_tuple: Optional[Tuple[str, str, str, str]] = None) -> None:
