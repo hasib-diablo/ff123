@@ -3639,6 +3639,76 @@ def _save_task_links(items):
         json.dump(items, f, indent=2)
     os.replace(tmp, TASK_LINKS_FILE)
 
+
+def _reconcile_task_link_pool(links=None, coupons=None):
+    """
+    Recover AroLinks task inventory from the authoritative coupon records.
+    This repairs deployments where coupons.json survived but task_links.json
+    was missing, empty, or only partially written.
+    """
+    if links is None:
+        links = _load_task_links()
+    if coupons is None:
+        coupons = load_coupons()
+    if not isinstance(links, list):
+        links = []
+
+    by_code = {
+        str(item.get("coupon_code", "")).strip().upper(): item
+        for item in links if isinstance(item, dict) and item.get("coupon_code")
+    }
+    by_url = {
+        str(item.get("url", "")).strip(): item
+        for item in links if isinstance(item, dict) and item.get("url")
+    }
+    changed = False
+
+    for raw_code, coupon in coupons.items():
+        if not isinstance(coupon, dict):
+            continue
+        code = str(raw_code).strip().upper()
+        short_url = str(coupon.get("short_url") or "").strip()
+        if not short_url or coupon.get("source") != "arolinks_coupon":
+            continue
+
+        existing = by_code.get(code) or by_url.get(short_url)
+        if existing:
+            # Backfill missing pairing metadata without resetting assigned/completed state.
+            if not existing.get("coupon_code"):
+                existing["coupon_code"] = code
+                changed = True
+            if not existing.get("destination_url") and coupon.get("destination_url"):
+                existing["destination_url"] = coupon["destination_url"]
+                changed = True
+            if not existing.get("provider"):
+                existing["provider"] = "arolinks"
+                changed = True
+            by_code[code] = existing
+            by_url[short_url] = existing
+            continue
+
+        # Only unused, unassigned coupons may be offered as a new task.
+        if coupon.get("used_by") or coupon.get("assigned_to"):
+            continue
+        item = {
+            "id": secrets.token_hex(8),
+            "url": short_url,
+            "destination_url": coupon.get("destination_url", ""),
+            "coupon_code": code,
+            "provider": "arolinks",
+            "status": "available",
+            "created_at": coupon.get("created", time.time()),
+        }
+        links.append(item)
+        by_code[code] = item
+        by_url[short_url] = item
+        changed = True
+
+    if changed:
+        _save_task_links(links)
+    return links
+
+
 async def api_user_task(request):
     s = _current_user(request)
     if not s:
@@ -3661,10 +3731,29 @@ async def api_user_task_get(request):
             return aiohttp.web.json_response({"ok": True, "task": task, "reused": True})
         if task.get("status") != "ready":
             return aiohttp.web.json_response({"ok": False, "error": "Redeem your previous coupon before starting another task"})
-        links = _load_task_links()
-        item = next((x for x in links if x.get("status") == "available" and x.get("coupon_code")), None)
+        links = _reconcile_task_link_pool()
+        item = next((
+            x for x in links
+            if x.get("status") == "available"
+            and x.get("coupon_code")
+            and x.get("url")
+        ), None)
         if not item:
-            return aiohttp.web.json_response({"ok": False, "error": "No task links are available right now"})
+            coupons = load_coupons()
+            recoverable = sum(
+                1 for value in coupons.values()
+                if isinstance(value, dict)
+                and value.get("source") == "arolinks_coupon"
+                and value.get("short_url")
+                and not value.get("used_by")
+                and not value.get("assigned_to")
+            )
+            return aiohttp.web.json_response({
+                "ok": False,
+                "error": "No available AroLinks tasks. Admin must import coupon codes successfully first.",
+                "available_tasks": 0,
+                "recoverable_coupon_links": recoverable
+            })
         task_id = secrets.token_hex(12)
         item.update({"status": "assigned", "assigned_to": s["username"], "task_id": task_id, "assigned_at": time.time()})
         task = {"status": "assigned", "task_id": task_id, "link_id": item["id"], "url": item["url"], "assigned_at": item["assigned_at"]}
@@ -3677,7 +3766,7 @@ async def api_admin_task_links(request):
     s = _current_user(request)
     if not s or not s.get("is_admin"):
         return aiohttp.web.json_response({"ok": False, "error": "Unauthorized"}, status=401)
-    links = _load_task_links()
+    links = _reconcile_task_link_pool()
     safe = [{k:v for k,v in x.items() if k != "url" or True} for x in links]
     return aiohttp.web.json_response({"ok": True, "links": safe, "total": len(links), "available": sum(1 for x in links if x.get("status") == "available"), "assigned": sum(1 for x in links if x.get("status") == "assigned"), "completed": sum(1 for x in links if x.get("status") == "completed")})
 
