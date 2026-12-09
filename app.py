@@ -2417,6 +2417,19 @@ async def serve_admin(request):
     return aiohttp.web.Response(text="<h1>DIABLO GLORY ADMIN</h1><p>admin.html not found</p>", content_type="text/html")
 
 
+async def serve_pwa_worker(request):
+    """Serve the PWA service worker from the site root so it can control the whole app."""
+    path = os.path.join(ASSETS_DIR, "sw.js")
+    if not os.path.isfile(path):
+        return aiohttp.web.Response(status=404, text="Service worker not found")
+    with open(path, "r", encoding="utf-8") as f:
+        return aiohttp.web.Response(
+            text=f.read(),
+            content_type="application/javascript",
+            headers={"Service-Worker-Allowed": "/", "Cache-Control": "no-cache"},
+        )
+
+
 async def api_ping(request):
     return aiohttp.web.json_response({"pong": True, "app": "DIABLO BR RANK GLORY", "version": "OB55"})
 
@@ -3888,6 +3901,7 @@ def create_web_app() -> aiohttp.web.Application:
     # Route mappings
     app.router.add_get("/", serve_login)
     app.router.add_get("/login", serve_login)
+    app.router.add_get("/sw.js", serve_pwa_worker)
     app.router.add_get("/dashboard", serve_dashboard)
     app.router.add_get("/index", serve_index)
     app.router.add_get("/admin-panel", serve_admin)
