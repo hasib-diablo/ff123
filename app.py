@@ -3799,8 +3799,21 @@ async def api_admin_task_approve(request):
         if not item:
             return aiohttp.web.json_response({"ok": False, "error": "Assigned link record not found"})
         coupons = load_coupons()
-        code = "DROP-" + secrets.token_hex(5).upper()
-        coupons[code] = {"credits": 4, "created": time.time(), "used_by": None, "assigned_to": username, "task_id": task_id}
+        # Assign the next admin-imported coupon; never create a replacement code here.
+        code = next((k for k, v in coupons.items()
+                    if v.get("source") == "admin_bulk"
+                    and not v.get("used_by")
+                    and not v.get("assigned_to")), None)
+        if not code:
+            return aiohttp.web.json_response({
+                "ok": False,
+                "error": "No unused imported coupons. Import more coupon codes in Admin > Coupons first."
+            }, status=409)
+        coupon = coupons[code]
+        coupon["assigned_to"] = username
+        coupon["task_id"] = task_id
+        coupon["status"] = "completed"
+        coupon["completed_at"] = time.time()
         item["status"] = "completed"
         item["completed_at"] = time.time()
         task["status"] = "coupon_ready"
@@ -3810,7 +3823,7 @@ async def api_admin_task_approve(request):
         save_coupons(coupons)
         save_users(users)
         _save_task_links(links)
-    return aiohttp.web.json_response({"ok": True, "coupon": code, "username": username, "credits": 4})
+    return aiohttp.web.json_response({"ok": True, "coupon": code, "username": username, "credits": int(coupon.get("credits", 4))})
 
 
 # Admin Panel APIs
