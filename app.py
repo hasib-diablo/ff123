@@ -2833,7 +2833,10 @@ async def api_redeem(request):
     s = _current_user(request)
     if not s:
         return aiohttp.web.json_response({"ok": False, "error": "Not logged in"})
-    body = await request.json()
+    try:
+        body = await request.json()
+    except Exception:
+        return aiohttp.web.json_response({"ok": False, "error": "Invalid request"})
     code = _normalize_coupon_code(body.get("code", ""))
     coupons = load_coupons()
     if code not in coupons or coupons[code].get("used_by"):
@@ -2858,20 +2861,19 @@ async def api_redeem(request):
 
     task = user.get("task_reward") or {}
     task_id = str(coupon.get("task_id") or "")
-    # Approved task coupons are bound to the current user. Reset the task even
-    # for older coupon records that have assigned_to but no task_id metadata.
-    is_this_users_task_coupon = (
-        coupon.get("source") == "arolinks_coupon"
-        and assigned_to == username
-        and task.get("status") in ("assigned", "coupon_ready")
-        and (not task_id or not task.get("task_id") or str(task.get("task_id")) == task_id)
+    task_is_active = task.get("status") in ("assigned", "coupon_ready")
+    coupon_matches_task = (
+        (task_id and str(task.get("task_id") or "") == task_id)
+        or (str(task.get("coupon_code") or "").strip().upper() == code)
+        or (coupon.get("source") == "arolinks_coupon" and task_is_active
+            and (not assigned_to or assigned_to == username))
     )
-    if is_this_users_task_coupon or (
-        task_id and str(task.get("task_id") or "") == task_id
-        and task.get("status") in ("assigned", "coupon_ready")
-    ):
-        user["task_reward"] = {"status": "ready", "last_redeemed": now}
 
+    # A successful AroLinks coupon redemption is the user's completion signal.
+    # Older generated coupons may not contain assigned_to/task_id metadata.
+    task_reset = bool(task_is_active and coupon_matches_task)
+    if task_reset:
+        user["task_reward"] = {"status": "ready", "last_redeemed": now}
         links = _load_task_links()
         for item in links:
             if str(item.get("coupon_code") or "").strip().upper() == code:
@@ -2887,9 +2889,8 @@ async def api_redeem(request):
         "ok": True,
         "credits_added": credits,
         "new_balance": user["credits"],
-        "task_reset": user.get("task_reward", {}).get("status") == "ready"
+        "task_reset": task_reset
     })
-
 
 async def api_start_guild(request):
     s = _current_user(request)
