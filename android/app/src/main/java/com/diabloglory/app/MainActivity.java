@@ -24,6 +24,9 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.JavascriptInterface;
+import android.provider.Settings;
+import java.security.MessageDigest;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -49,6 +52,21 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileCallback;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private volatile boolean pageLoaded = false;
+
+    // Stable per-install Android identity used only for the local one-account-per-device rule.
+    private final class DeviceIdentityBridge {
+        @JavascriptInterface
+        public String getDeviceId() {
+            try {
+                String androidId = Settings.Secure.getString(getContentResolver(), Settings.Secure.ANDROID_ID);
+                if (androidId == null || androidId.isEmpty()) return "";
+                byte[] digest = MessageDigest.getInstance("SHA-256").digest(androidId.getBytes("UTF-8"));
+                StringBuilder hex = new StringBuilder(64);
+                for (byte value : digest) hex.append(String.format(java.util.Locale.US, "%02x", value & 0xff));
+                return hex.toString();
+            } catch (Exception ignored) { return ""; }
+        }
+    }
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -142,6 +160,7 @@ public class MainActivity extends Activity {
         settings.setAllowFileAccess(true);
         settings.setJavaScriptCanOpenWindowsAutomatically(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
+        webView.addJavascriptInterface(new DeviceIdentityBridge(), "DiabloDevice");
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
         webView.setWebViewClient(new WebViewClient() {
