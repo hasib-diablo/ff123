@@ -3657,7 +3657,7 @@ async def api_user_task_get(request):
         if task.get("status") != "ready":
             return aiohttp.web.json_response({"ok": False, "error": "Redeem your previous coupon before starting another task"})
         links = _load_task_links()
-        item = next((x for x in links if x.get("status") == "available"), None)
+        item = next((x for x in links if x.get("status") == "available" and x.get("coupon_code")), None)
         if not item:
             return aiohttp.web.json_response({"ok": False, "error": "No task links are available right now"})
         task_id = secrets.token_hex(12)
@@ -3799,17 +3799,14 @@ async def api_admin_task_approve(request):
         if not item:
             return aiohttp.web.json_response({"ok": False, "error": "Assigned link record not found"})
         coupons = load_coupons()
-        # Assign the next admin-imported coupon; never create a replacement code here.
-        code = next((k for k, v in coupons.items()
-                    if v.get("source") == "admin_bulk"
-                    and not v.get("used_by")
-                    and not v.get("assigned_to")), None)
-        if not code:
+        # The coupon is paired with this exact AroLinks short URL at import time.
+        code = str(item.get("coupon_code") or "").strip().upper()
+        coupon = coupons.get(code)
+        if not coupon or coupon.get("used_by") or coupon.get("assigned_to"):
             return aiohttp.web.json_response({
                 "ok": False,
-                "error": "No unused imported coupons. Import more coupon codes in Admin > Coupons first."
+                "error": "The coupon paired with this AroLinks link is missing or already assigned."
             }, status=409)
-        coupon = coupons[code]
         coupon["assigned_to"] = username
         coupon["task_id"] = task_id
         coupon["status"] = "completed"
@@ -3874,31 +3871,93 @@ async def api_admin_import_coupons(request):
         return aiohttp.web.json_response({"ok": False, "error": "Paste at least one coupon code"})
     if len(lines) > 2000:
         return aiohttp.web.json_response({"ok": False, "error": "Maximum 2000 codes per import"})
-    coupons = load_coupons()
-    added, duplicates, invalid = [], [], []
-    now_t = time.time()
-    for raw in lines:
-        code = re.sub(r"^HTTPS?://", "", raw.strip(), flags=re.IGNORECASE).strip().rstrip("/").upper()
-        if not re.fullmatch(r"[A-Z0-9_-]{4,64}", code):
-            invalid.append(raw)
-            continue
-        if code in coupons:
-            duplicates.append(code)
-            continue
-        coupons[code] = {
-            "credits": credits, "created": now_t, "used_by": None,
-            "source": "admin_bulk", "status": "unused"
-        }
-        added.append(code)
-    if added:
-        save_coupons(coupons)
-    return aiohttp.web.json_response({
-        "ok": True, "added": len(added), "duplicates": len(duplicates),
-        "invalid": len(invalid), "codes": added,
-        "duplicate_codes": duplicates[:30], "invalid_codes": invalid[:30],
-        "credits": credits
-    })
 
+    api_token = os.environ.get("AROLINKS_API_TOKEN", "").strip()
+    if not api_token:
+        return aiohttp.web.json_response({
+            "ok": False,
+            "error": "AROLINKS_API_TOKEN is not configured in hosting Environment Variables."
+        }, status=503)
+
+    added, duplicates, invalid, failures = [], [], [], []
+    coupons = load_coupons()
+    links = _load_task_links()
+    known_codes = set(coupons)
+    known_destinations = {x.get("destination_url") for x in links if x.get("destination_url")}
+    known_short_urls = {x.get("url") for x in links if x.get("url")}
+    now_t = time.time()
+    timeout = aiohttp.ClientTimeout(total=25)
+
+    async with _task_pool_lock:
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            for raw in lines:
+                # Accept both DIABLO-XXXX and https://DIABLO-XXXX.
+                code = re.sub(r"^HTTPS?://", "", raw.strip(), flags=re.IGNORECASE).strip().rstrip("/").upper()
+                if not re.fullmatch(r"[A-Z0-9_-]{4,64}", code):
+                    invalid.append(raw)
+                    continue
+                if code in known_codes:
+                    duplicates.append(code)
+                    continue
+
+                destination = "https://" + code
+                if destination in known_destinations:
+                    duplicates.append(code)
+                    continue
+                try:
+                    async with session.get(
+                        "https://arolinks.com/api",
+                        params={"api": api_token, "url": destination},
+                        allow_redirects=True
+                    ) as response:
+                        if response.status != 200:
+                            failures.append({"code": code, "error": f"AroLinks returned HTTP {response.status}"})
+                            continue
+                        result = await response.json(content_type=None)
+                    if not isinstance(result, dict) or result.get("status") != "success":
+                        message = result.get("message", "AroLinks could not shorten this coupon URL") if isinstance(result, dict) else "Invalid AroLinks API response"
+                        failures.append({"code": code, "error": str(message)[:200]})
+                        continue
+                    short_url = str(result.get("shortenedUrl") or "").strip()
+                    if not re.match(r"^https://arolinks\\.com/", short_url, re.I):
+                        failures.append({"code": code, "error": "AroLinks returned an invalid short URL"})
+                        continue
+                    if short_url in known_short_urls:
+                        duplicates.append(code)
+                        continue
+
+                    coupons[code] = {
+                        "credits": credits, "created": now_t, "used_by": None,
+                        "source": "arolinks_coupon", "status": "unused",
+                        "destination_url": destination, "short_url": short_url
+                    }
+                    links.append({
+                        "id": secrets.token_hex(8), "url": short_url,
+                        "destination_url": destination, "coupon_code": code,
+                        "provider": "arolinks", "status": "available",
+                        "created_at": now_t
+                    })
+                    known_codes.add(code)
+                    known_destinations.add(destination)
+                    known_short_urls.add(short_url)
+                    added.append(code)
+                except asyncio.TimeoutError:
+                    failures.append({"code": code, "error": "AroLinks API request timed out"})
+                except Exception as exc:
+                    failures.append({"code": code, "error": f"AroLinks API error: {str(exc)[:160]}"})
+
+        if added:
+            save_coupons(coupons)
+            _save_task_links(links)
+
+    return aiohttp.web.json_response({
+        "ok": bool(added) or (not failures and not invalid),
+        "added": len(added), "duplicates": len(duplicates),
+        "invalid": len(invalid), "failed": len(failures),
+        "codes": added, "duplicate_codes": duplicates[:30],
+        "invalid_codes": invalid[:30], "failures": failures[:30],
+        "credits": credits, "total": len(links)
+    })
 
 async def api_admin_coupons(request):
     s = _current_user(request)
