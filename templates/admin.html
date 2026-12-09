@@ -435,10 +435,7 @@ body::before{background:radial-gradient(ellipse 70% 50% at 50% 0%,rgba(167,139,2
     <div class="card section-card" id="drop-tasks">
         <div class="card-head"><div class="card-ic"><i class="fa-solid fa-link"></i></div><div class="card-title">AroLinks Task Manager</div></div>
         <div class="card-body">
-            <div class="info"><i class="fa-solid fa-circle-info"></i><span>Paste destination URLs (one per line). The server will shorten each one through your AroLinks API token. Each generated short link is assigned to one user only. Verify task completion in AroLinks before approving a unique 4-credit coupon.</span></div>
-            <div class="field"><label>Destination URLs (one per line)</label><textarea id="drop-links-input" rows="5" placeholder="https://your-site.com/task-1&#10;https://your-site.com/task-2"></textarea></div>
-            <button class="btn btn-gold" type="button" onclick="addAroLinkss()"><i class="fa-solid fa-plus"></i> Add URLs</button>
-            <div id="drop-links-msg" class="msg"></div>
+            <div class="info"><i class="fa-solid fa-circle-info"></i><span>Coupon Codes section থেকে code import করলেই প্রতিটি code-এর আগে https:// বসিয়ে AroLinks short link তৈরি হবে। এখানে আলাদা Task URL দিতে হবে না। AroLinks-এ completion যাচাই করে Pending task approve করুন।</span></div>
         </div>
         <div class="card-head"><div class="card-title">Link Inventory</div><button class="btn" type="button" onclick="loadAroLinkss()"><i class="fa-solid fa-rotate"></i> Refresh</button></div>
         <div class="scroll" id="drop-links-box"><div class="empty">Loading AroLinks links...</div></div>
@@ -449,7 +446,7 @@ body::before{background:radial-gradient(ellipse 70% 50% at 50% 0%,rgba(167,139,2
     <div class="card section-card" id="coupons">
         <div class="card-body" style="border-bottom:1px solid var(--line,#333)">
             <div class="card-head"><div class="card-ic"><i class="fa-solid fa-file-import"></i></div><div class="card-title">Bulk Import Coupon Codes</div></div>
-            <div class="info"><i class="fa-solid fa-circle-info"></i><span>Paste one code per line (up to 2,000 at a time). You may paste either DIABLO-173CDC36 or https://DIABLO-173CDC36. Users can redeem with or without the https:// prefix.</span></div>
+            <div class="info"><i class="fa-solid fa-circle-info"></i><span>Paste one code per line (up to 2,000 at a time). Both DIABLO-173CDC36 and https://DIABLO-173CDC36 are accepted. The system normalizes it to https://DIABLO-173CDC36 and sends it to AroLinks to create the task short link.</span></div>
             <div class="field"><label>Coupon Codes — one per line</label><textarea id="bulk-coupon-codes" rows="6" placeholder="DIABLO-173CDC36&#10;DIABLO-AB12CD34&#10;https://DIABLO-9988AABB"></textarea></div>
             <div class="eng-grid">
                 <div class="field"><label>Credits per coupon</label><input id="bulk-coupon-credits" type="number" min="1" max="100000" value="4"></div>
@@ -846,7 +843,7 @@ async function loadAroLinkss(){
         box.innerHTML=(d.links||[]).length?(d.links||[]).map(x=>`<div class="row"><div style="flex:1;min-width:180px"><div class="row-code">${esc(x.url)}</div><div class="row-meta"><span>Status: <b>${esc(x.status||"available")}</b></span>${x.assigned_to?`<span>Assigned: <b>${esc(x.assigned_to)}</b></span>`:""}</div></div>${x.status==="available"?`<button class="adm-sm danger" onclick="deleteAroLinks('${esc(x.id)}')"><i class="fa-solid fa-trash"></i></button>`:""}</div>`).join(""):'<div class="empty">No links added yet</div>';
         const pending=(d.links||[]).filter(x=>x.status==="assigned"&&x.assigned_to&&x.task_id);
         const pbox=document.getElementById("drop-pending-box");
-        pbox.innerHTML=pending.length?pending.map(x=>`<div class="row"><div style="flex:1;min-width:180px"><div class="user-name">${esc(x.assigned_to)}</div><div class="row-meta"><span>Task: ${esc(x.task_id)}</span><span>Assigned link: ${esc(x.url)}</span></div></div><button class="adm-sm gold" onclick="approveDropTask('${esc(x.assigned_to)}','${esc(x.task_id)}')"><i class="fa-solid fa-check"></i> Verify & Issue 4 Credits</button></div>`).join(""):'<div class="empty">No pending tasks</div>';
+        pbox.innerHTML=pending.length?pending.map(x=>`<div class="row"><div style="flex:1;min-width:180px"><div class="user-name">${esc(x.assigned_to)}</div><div class="row-meta"><span>Task: ${esc(x.task_id)}</span><span>Assigned link: ${esc(x.url)}</span></div></div><button class="adm-sm gold" onclick="approveDropTask('${esc(x.assigned_to)}','${esc(x.task_id)}')"><i class="fa-solid fa-check"></i> Verify & Issue Coupon</button></div>`).join(""):'<div class="empty">No pending tasks</div>';
     }catch(e){}
 }
 async function addAroLinkss(){
@@ -882,16 +879,16 @@ async function importCouponCodes(){
     const codes=document.getElementById("bulk-coupon-codes").value;
     const credits=parseInt(document.getElementById("bulk-coupon-credits").value,10)||4;
     const msg=document.getElementById("bulk-coupon-msg");
-    msg.className="msg";msg.textContent="Importing coupon codes…";
+    msg.className="msg";msg.textContent="Converting coupon URLs through AroLinks…";
     try{
         const r=await fetch("/api/admin/coupon/import",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({codes,credits})});
         const d=await r.json();
         if(!d.ok){msg.className="msg err";msg.textContent=d.error||"Import failed";return;}
         msg.className="msg "+(d.invalid?"err":"ok");
-        msg.textContent="Added: "+d.added+" · Duplicates skipped: "+d.duplicates+" · Invalid skipped: "+d.invalid+" · Credits each: "+d.credits;
+        msg.textContent="AroLinks created: "+d.added+" · Duplicates: "+d.duplicates+" · Invalid: "+d.invalid+" · Failed: "+(d.failed||0)+" · Credits each: "+d.credits;
         if(d.added)document.getElementById("bulk-coupon-codes").value="";
         loadCoupons();loadStats();
-        toast("Imported "+d.added+" coupon(s)","success");
+        toast("Created "+d.added+" AroLinks coupon task(s)","success");
     }catch(e){msg.className="msg err";msg.textContent="Network error";}
 }
 
