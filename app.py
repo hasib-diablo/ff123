@@ -3919,7 +3919,7 @@ async def api_admin_import_coupons(request):
                         failures.append({"code": code, "error": str(message)[:200]})
                         continue
                     short_url = str(result.get("shortenedUrl") or "").strip()
-                    if not re.match(r"^https://arolinks\\.com/", short_url, re.I):
+                    if not re.match(r"^https://arolinks\.com/", short_url, re.I):
                         failures.append({"code": code, "error": "AroLinks returned an invalid short URL"})
                         continue
                     if short_url in known_short_urls:
