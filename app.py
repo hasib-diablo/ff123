@@ -3746,7 +3746,7 @@ def _reconcile_task_link_pool(links=None, coupons=None):
 
 
 def _recover_redeemed_task(users: dict, username: str) -> bool:
-    """Unlock a user's next task if their previously assigned coupon was already redeemed."""
+    """Unlock the next task when the coupon attached to the user's task was redeemed."""
     user = users.get(username)
     if not isinstance(user, dict):
         return False
@@ -3756,37 +3756,51 @@ def _recover_redeemed_task(users: dict, username: str) -> bool:
 
     coupons = load_coupons()
     links = _load_task_links()
+    task_coupon_code = str(task.get("coupon_code") or "").strip().upper()
     link_id = str(task.get("link_id") or "")
     task_id = str(task.get("task_id") or "")
     matched_code = ""
-    for item in links:
-        if not isinstance(item, dict):
-            continue
-        if link_id and str(item.get("id") or "") != link_id:
-            continue
-        if task_id and item.get("task_id") and str(item.get("task_id")) != task_id:
-            continue
-        code = str(item.get("coupon_code") or "").strip().upper()
-        coupon = coupons.get(code) or {}
-        if (code and coupon.get("used_by") == username
-                and coupon.get("assigned_to") == username):
-            matched_code = code
-            item["status"] = "redeemed"
-            item["redeemed_by"] = username
-            item["redeemed_at"] = coupon.get("used_at") or time.time()
-            break
+
+    # First check the exact coupon stored on the task (available after admin approval).
+    if task_coupon_code:
+        candidate = coupons.get(task_coupon_code) or {}
+        if candidate.get("used_by") == username:
+            matched_code = task_coupon_code
+
+    # Older task records may not store coupon_code; resolve it through link_id.
+    if not matched_code:
+        for item in links:
+            if not isinstance(item, dict):
+                continue
+            if link_id and str(item.get("id") or "") != link_id:
+                continue
+            if task_id and item.get("task_id") and str(item.get("task_id")) != task_id:
+                continue
+            code = str(item.get("coupon_code") or "").strip().upper()
+            coupon = coupons.get(code) or {}
+            if code and coupon.get("used_by") == username:
+                matched_code = code
+                item["status"] = "redeemed"
+                item["redeemed_by"] = username
+                item["redeemed_at"] = coupon.get("used_at") or time.time()
+                break
 
     if not matched_code:
         return False
+
     user["task_reward"] = {
         "status": "ready",
-        "last_redeemed": coupons[matched_code].get("used_at") or time.time(),
+        "last_redeemed": (coupons.get(matched_code) or {}).get("used_at") or time.time(),
         "recovered": True
     }
+    for item in links:
+        if str(item.get("coupon_code") or "").strip().upper() == matched_code:
+            item["status"] = "redeemed"
+            item["redeemed_by"] = username
+            item["redeemed_at"] = (coupons.get(matched_code) or {}).get("used_at") or time.time()
     _save_task_links(links)
     save_users(users)
     return True
-
 
 async def api_user_task(request):
     s = _current_user(request)
