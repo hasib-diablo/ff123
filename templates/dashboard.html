@@ -1088,6 +1088,48 @@ if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(err => console.warn("PWA service worker:", err)));
 }
 </script>
+
+<style id="diablo-dashboard-scroll-fix">
+/* Reliable native page scrolling for Android WebView and mobile browsers */
+html {
+  height: auto !important;
+  min-height: 100% !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y pinch-zoom;
+}
+body {
+  display: block !important;
+  height: auto !important;
+  min-height: 100vh !important;
+  max-height: none !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  padding-bottom: calc(110px + env(safe-area-inset-bottom)) !important;
+  -webkit-overflow-scrolling: touch !important;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y pinch-zoom !important;
+}
+.shell,
+.tab-page,
+.tab-page.active,
+#page-home,
+#page-coupons,
+#page-history,
+#page-account {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: visible !important;
+  -webkit-overflow-scrolling: touch !important;
+  touch-action: pan-y pinch-zoom !important;
+}
+.tab-page.active {
+  display: block !important;
+}
+</style>
+
 </head>
 <body>
 
