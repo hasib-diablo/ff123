@@ -589,13 +589,14 @@ def _invalidate_teams_memo():
     _teams_memo_time = 0.0
 
 
-def save_team_file(clan_id: str, region: str, accounts: list, group_id: Optional[str] = None) -> str:
+def save_team_file(clan_id: str, region: str, accounts: list, group_id: Optional[str] = None, owner_username: Optional[str] = None) -> str:
     gid = str(group_id).strip() if group_id else _next_unique_group_id(str(clan_id))
     path = os.path.join(TEAMS_DIR, f"group_{gid}.json")
     data = {
         "clan_id": str(clan_id),
         "region": str(region).upper(),
         "group_id": gid,
+        "owner_username": str(owner_username or "").strip().lower(),
         "created_at": time.time(),
         "accounts": accounts,
     }
@@ -2297,7 +2298,7 @@ async def create_four_accounts(region: str, clan_id: str, count: int = 4, passwo
             }
             for a in accounts
         ]
-        gid = save_team_file(clan_id, region, team_accounts)
+        gid = save_team_file(clan_id, region, team_accounts, owner_username=owner_username)
         _prog(f"[TEAM SAVED] Created Group {gid} ({len(accounts)} bots)")
 
         # Pre-seed session cache with active tokens and real session keys (only when JWT exists)
@@ -2922,7 +2923,14 @@ async def api_start_guild(request):
 
 
 async def api_teams(request):
+    s = _current_user(request)
+    if not s:
+        return aiohttp.web.json_response({"ok": False, "error": "Not logged in"}, status=401)
     teams = load_all_team_files()
+    if not s.get("is_admin"):
+        # Never expose squads created by another account. Legacy files without
+        # an owner are hidden from users until an admin safely assigns ownership.
+        teams = [t for t in teams if str(t.get("owner_username") or "").strip().lower() == s["username"].lower()]
     hist = _load_clan_history()
     now = time.time()
     first_sync_clans = set()
@@ -3154,6 +3162,9 @@ def _restart_team_accounts(t: dict) -> int:
 
 
 async def api_team_action(request):
+    s = _current_user(request)
+    if not s:
+        return aiohttp.web.json_response({"ok": False, "error": "Not logged in"}, status=401)
     try:
         body = await request.json()
         group_id = str(body.get("group_id") or "").strip()
@@ -3163,6 +3174,8 @@ async def api_team_action(request):
             return aiohttp.web.json_response({"ok": False, "error": "Invalid action"})
         target_teams = []
         for t in load_all_team_files():
+            if not s.get("is_admin") and str(t.get("owner_username") or "").strip().lower() != s["username"].lower():
+                continue
             tgid = str(t.get("group_id") or t.get("clan_id") or "")
             tcid = str(t.get("clan_id") or "")
             if group_id and tgid == group_id:
@@ -3229,6 +3242,8 @@ async def api_squad_info(request):
     bots = []
     token_cache = _load_token_cache()
     for t in load_all_team_files():
+        if not s.get("is_admin") and str(t.get("owner_username") or "").strip().lower() != s["username"].lower():
+            continue
         tgid = str(t.get("group_id") or t.get("clan_id") or "")
         tcid = str(t.get("clan_id") or "")
         if group_id:
@@ -3911,7 +3926,7 @@ async def api_admin_task_links_add(request):
                 try:
                     async with session.get(
                         "https://arolinks.com/api",
-                        params={"api": api_token, "url": destination},
+                        params={"api": api_token, "url": destination, "alias": code.lower()},
                         allow_redirects=True
                     ) as response:
                         if response.status != 200:
@@ -4080,7 +4095,7 @@ async def api_admin_create_coupon(request):
                     continue
                 destination = "https://" + code + ".com"
                 try:
-                    async with session.get("https://arolinks.com/api", params={"api": api_token, "url": destination}, allow_redirects=True) as response:
+                    async with session.get("https://arolinks.com/api", params={"api": api_token, "url": destination, "alias": ("diablo" + secrets.token_hex(4))}, allow_redirects=True) as response:
                         if response.status != 200:
                             failures.append({"code": code, "error": f"AroLinks returned HTTP {response.status}"})
                             continue
