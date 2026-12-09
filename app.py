@@ -3680,11 +3680,11 @@ async def api_admin_task_links_add(request):
     if not s or not s.get("is_admin"):
         return aiohttp.web.json_response({"ok": False, "error": "Unauthorized"}, status=401)
 
-    api_token = os.environ.get("DROPLINK_API_TOKEN", "").strip()
+    api_token = os.environ.get("AROLINKS_API_TOKEN", "").strip()
     if not api_token:
         return aiohttp.web.json_response({
             "ok": False,
-            "error": "DROPLINK_API_TOKEN is not configured in hosting Environment Variables."
+            "error": "AROLINKS_API_TOKEN is not configured in hosting Environment Variables."
         }, status=503)
 
     try:
@@ -3719,20 +3719,20 @@ async def api_admin_task_links_add(request):
                     continue
                 try:
                     async with session.get(
-                        "https://droplink.co/api",
+                        "https://arolinks.com/api",
                         params={"api": api_token, "url": destination},
                         allow_redirects=True
                     ) as response:
                         if response.status != 200:
-                            failures.append({"url": destination, "error": f"DropLink returned HTTP {response.status}"})
+                            failures.append({"url": destination, "error": f"AroLinks returned HTTP {response.status}"})
                             continue
                         result = await response.json(content_type=None)
                     if not isinstance(result, dict) or result.get("status") != "success":
-                        message = result.get("message", "DropLink could not shorten this URL") if isinstance(result, dict) else "Invalid DropLink API response"
+                        message = result.get("message", "AroLinks could not shorten this URL") if isinstance(result, dict) else "Invalid DropLink API response"
                         failures.append({"url": destination, "error": str(message)[:240]})
                         continue
                     short_url = str(result.get("shortenedUrl") or "").strip()
-                    if not re.match(r"^https://droplink\.co/", short_url, re.I):
+                    if not re.match(r"^https://arolinks\.com/", short_url, re.I):
                         failures.append({"url": destination, "error": "DropLink returned an invalid shortened URL"})
                         continue
                     if short_url in known_short_urls:
@@ -3741,7 +3741,7 @@ async def api_admin_task_links_add(request):
                         "id": secrets.token_hex(8),
                         "url": short_url,
                         "destination_url": destination,
-                        "provider": "droplink",
+                        "provider": "arolinks",
                         "status": "available",
                         "created_at": time.time()
                     })
