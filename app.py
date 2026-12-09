@@ -4118,7 +4118,7 @@ async def api_admin_create_coupon(request):
                             continue
                         result = await response.json(content_type=None)
                     if not isinstance(result, dict) or result.get("status") != "success":
-                        reason = result.get("message", "VPlink could not shorten this coupon") if isinstance(result, dict) else "Invalid AroLinks response"
+                        reason = result.get("message", "VPlink could not shorten this coupon") if isinstance(result, dict) else "Invalid VPlink response"
                         failures.append({"code": code, "error": str(reason)[:180]})
                         continue
                     short_url = str(result.get("shortenedUrl") or "").strip()
@@ -4231,7 +4231,7 @@ async def api_admin_import_coupons(request):
                             continue
                         result = await response.json(content_type=None)
                     if not isinstance(result, dict) or result.get("status") != "success":
-                        message = result.get("message", "VPlink could not shorten this coupon URL") if isinstance(result, dict) else "Invalid AroLinks API response"
+                        message = result.get("message", "VPlink could not shorten this coupon URL") if isinstance(result, dict) else "Invalid VPlink API response"
                         failures.append({"code": code, "error": str(message)[:200]})
                         continue
                     short_url = str(result.get("shortenedUrl") or "").strip()
