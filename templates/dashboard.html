@@ -1246,6 +1246,60 @@ body {
   }
 }
 </style>
+
+<style id="diablo-final-root-scroll-fix">
+/* Use the document as the single scroll container (avoids nested body scrolling in WebView). */
+html {
+  display: block !important;
+  height: auto !important;
+  min-height: 100% !important;
+  max-height: none !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  scroll-behavior: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  overscroll-behavior-y: auto !important;
+  touch-action: pan-y pinch-zoom !important;
+}
+body {
+  display: flow-root !important;
+  position: relative !important;
+  height: auto !important;
+  min-height: 100vh !important;
+  max-height: none !important;
+  overflow: visible !important;
+  overflow-x: clip !important;
+  overflow-y: visible !important;
+  padding-bottom: calc(180px + env(safe-area-inset-bottom)) !important;
+  touch-action: pan-y pinch-zoom !important;
+}
+.shell {
+  position: relative !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: visible !important;
+  padding-bottom: calc(190px + env(safe-area-inset-bottom)) !important;
+}
+.tab-page,
+.tab-page.active,
+#page-home,
+#page-coupons,
+#page-history,
+#page-account {
+  position: relative !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: visible !important;
+  transform: none;
+}
+.tab-page.active { display: block !important; }
+@media (max-width: 900px) {
+  body { padding-bottom: calc(190px + env(safe-area-inset-bottom)) !important; }
+  .shell { padding-bottom: calc(210px + env(safe-area-inset-bottom)) !important; }
+}
+</style>
 </head>
 <body>
 
