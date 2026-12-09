@@ -2838,21 +2838,57 @@ async def api_redeem(request):
     coupons = load_coupons()
     if code not in coupons or coupons[code].get("used_by"):
         return aiohttp.web.json_response({"ok": False, "error": "Invalid or expired coupon"})
+
+    username = s["username"]
     coupon = coupons[code]
     assigned_to = coupon.get("assigned_to")
-    if assigned_to and assigned_to != s["username"]:
+    if assigned_to and assigned_to != username:
         return aiohttp.web.json_response({"ok": False, "error": "This coupon belongs to another user"})
-    credits = coupon.get("credits", 0)
-    coupons[code]["used_by"] = s["username"]
-    coupons[code]["used_at"] = time.time()
-    save_coupons(coupons)
+
+    now = time.time()
+    credits = int(coupon.get("credits", 0) or 0)
+    coupon["used_by"] = username
+    coupon["used_at"] = now
+
     users = load_users()
-    users[s["username"]]["credits"] = users[s["username"]].get("credits", 0) + credits
-    task = users[s["username"]].get("task_reward") or {}
-    if coupon.get("task_id") and task.get("task_id") == coupon.get("task_id"):
-        users[s["username"]]["task_reward"] = {"status": "ready", "last_redeemed": time.time()}
+    user = users.get(username)
+    if not user:
+        return aiohttp.web.json_response({"ok": False, "error": "User not found"}, status=404)
+    user["credits"] = int(user.get("credits", 0) or 0) + credits
+
+    task = user.get("task_reward") or {}
+    task_id = str(coupon.get("task_id") or "")
+    # Approved task coupons are bound to the current user. Reset the task even
+    # for older coupon records that have assigned_to but no task_id metadata.
+    is_this_users_task_coupon = (
+        coupon.get("source") == "arolinks_coupon"
+        and assigned_to == username
+        and task.get("status") in ("assigned", "coupon_ready")
+        and (not task_id or not task.get("task_id") or str(task.get("task_id")) == task_id)
+    )
+    if is_this_users_task_coupon or (
+        task_id and str(task.get("task_id") or "") == task_id
+        and task.get("status") in ("assigned", "coupon_ready")
+    ):
+        user["task_reward"] = {"status": "ready", "last_redeemed": now}
+
+        links = _load_task_links()
+        for item in links:
+            if str(item.get("coupon_code") or "").strip().upper() == code:
+                item["status"] = "redeemed"
+                item["redeemed_by"] = username
+                item["redeemed_at"] = now
+                break
+        _save_task_links(links)
+
+    save_coupons(coupons)
     save_users(users)
-    return aiohttp.web.json_response({"ok": True, "credits_added": credits, "new_balance": users[s["username"]]["credits"]})
+    return aiohttp.web.json_response({
+        "ok": True,
+        "credits_added": credits,
+        "new_balance": user["credits"],
+        "task_reset": user.get("task_reward", {}).get("status") == "ready"
+    })
 
 
 async def api_start_guild(request):
