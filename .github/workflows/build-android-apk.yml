@@ -7,7 +7,6 @@ on:
       - 'android/**'
       - 'app.py'
       - 'br_engine.py'
-      - 'br_engine.py'
       - 'guest_generator.py'
       - '*_pb2.py'
       - 'message_ids.py'
