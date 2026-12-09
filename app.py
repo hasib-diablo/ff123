@@ -2834,8 +2834,7 @@ async def api_redeem(request):
     if not s:
         return aiohttp.web.json_response({"ok": False, "error": "Not logged in"})
     body = await request.json()
-    code = str(body.get("code", "")).strip().upper()
-    code = re.sub(r"^HTTPS?://", "", code, flags=re.IGNORECASE).strip().rstrip("/")
+    code = _normalize_coupon_code(body.get("code", ""))
     coupons = load_coupons()
     if code not in coupons or coupons[code].get("used_by"):
         return aiohttp.web.json_response({"ok": False, "error": "Invalid or expired coupon"})
@@ -3967,6 +3966,24 @@ async def api_admin_create_coupon(request):
     return aiohttp.web.json_response({"ok": True, "code": codes[0], "codes": codes, "credits": credits, "count": len(codes)})
 
 
+def _normalize_coupon_code(value: Any) -> str:
+    """Accept a bare coupon code or its exact https://CODE.com URL."""
+    raw = str(value or "").strip()
+    if not raw:
+        return ""
+    # Full URL form is deliberately strict: the .com suffix is required.
+    if re.match(r"^https?://", raw, re.I):
+        match = re.fullmatch(r"https?://([A-Z0-9_-]{4,64})\.com/?", raw, re.I)
+        if not match:
+            return ""
+        return match.group(1).upper()
+    # Bare code only. Do not silently accept URL-like strings without .com.
+    if "://" in raw or "/" in raw or "." in raw:
+        return ""
+    code = raw.upper()
+    return code if re.fullmatch(r"[A-Z0-9_-]{4,64}", code) else ""
+
+
 async def api_admin_import_coupons(request):
     s = _current_user(request)
     if not s or not s.get("is_admin"):
@@ -4002,9 +4019,9 @@ async def api_admin_import_coupons(request):
     async with _task_pool_lock:
         async with aiohttp.ClientSession(timeout=timeout) as session:
             for raw in lines:
-                # Accept both DIABLO-XXXX and https://DIABLO-XXXX.
-                code = re.sub(r"^HTTPS?://", "", raw.strip(), flags=re.IGNORECASE).strip().rstrip("/").upper()
-                if not re.fullmatch(r"[A-Z0-9_-]{4,64}", code):
+                # Accept DIABLO-XXXX or https://DIABLO-XXXX.com only.
+                code = _normalize_coupon_code(raw)
+                if not code:
                     invalid.append(raw)
                     continue
                 if code in known_codes:
