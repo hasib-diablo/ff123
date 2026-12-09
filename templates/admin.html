@@ -346,7 +346,7 @@ body::before{background:radial-gradient(ellipse 70% 50% at 50% 0%,rgba(167,139,2
 
     <div class="admin-intro"><div><div class="intro-kicker">DIABLO GLORY · ADMINISTRATION</div><div class="intro-title">Welcome to your control room</div><div class="intro-copy">Manage users, credits, notices, and launches from one place.</div></div><div class="admin-tools"><input id="admin-search" class="admin-search" type="search" placeholder="Search users, coupons, history…" aria-label="Search admin records"><button class="btn btn-gold" id="refresh-admin" type="button" onclick="manualRefreshAdmin()"><i class="fa-solid fa-rotate"></i> Refresh data</button></div></div>
 
-    <nav class="admin-nav" aria-label="Admin sections"><a class="active" href="#overview"><i class="fa-solid fa-chart-pie"></i>Overview</a><a href="#squads"><i class="fa-solid fa-server"></i>Live Squads</a><a href="#logs"><i class="fa-solid fa-terminal"></i>Live Logs</a><a href="#tools"><i class="fa-solid fa-wand-magic-sparkles"></i>Quick tools</a><a href="#engine"><i class="fa-solid fa-sliders"></i>Engine</a><a href="#drop-tasks"><i class="fa-solid fa-link"></i>AroLinks Tasks</a><a href="#coupons"><i class="fa-solid fa-ticket"></i>Coupons</a><a href="#users"><i class="fa-solid fa-users"></i>Users</a><a href="#history"><i class="fa-solid fa-clock-rotate-left"></i>History</a></nav>
+    <nav class="admin-nav" aria-label="Admin sections"><a class="active" href="#overview"><i class="fa-solid fa-chart-pie"></i>Overview</a><a href="#squads"><i class="fa-solid fa-server"></i>Live Squads</a><a href="#logs"><i class="fa-solid fa-terminal"></i>Live Logs</a><a href="#tools"><i class="fa-solid fa-wand-magic-sparkles"></i>Quick tools</a><a href="#engine"><i class="fa-solid fa-sliders"></i>Engine</a><a href="#drop-tasks"><i class="fa-solid fa-link"></i>VPlink Tasks</a><a href="#coupons"><i class="fa-solid fa-ticket"></i>Coupons</a><a href="#users"><i class="fa-solid fa-users"></i>Users</a><a href="#history"><i class="fa-solid fa-clock-rotate-left"></i>History</a></nav>
 
     <!-- Master Quick Controls -->
     <div class="adm-bulk-bar">
@@ -395,7 +395,7 @@ body::before{background:radial-gradient(ellipse 70% 50% at 50% 0%,rgba(167,139,2
                     <div class="field"><label>Credits Each</label><input id="cp-credits" type="number" min="1" max="1000" value="4"></div>
                     <div class="field"><label>Quantity (1-20)</label><input id="cp-count" type="number" min="1" max="20" value="1"></div>
                 </div>
-                <button class="btn btn-violet" style="width:100%;justify-content:center" onclick="createCoupon()"><i class="fa-solid fa-plus"></i> Generate + Auto Convert to AroLinks</button>
+                <button class="btn btn-violet" style="width:100%;justify-content:center" onclick="createCoupon()"><i class="fa-solid fa-plus"></i> Generate + Auto Convert to VPlink</button>
                 <div id="cp-msg" class="msg"></div>
             </div>
         </div>
@@ -433,12 +433,12 @@ body::before{background:radial-gradient(ellipse 70% 50% at 50% 0%,rgba(167,139,2
     </div>
 
     <div class="card section-card" id="drop-tasks">
-        <div class="card-head"><div class="card-ic"><i class="fa-solid fa-link"></i></div><div class="card-title">AroLinks Task Manager</div></div>
+        <div class="card-head"><div class="card-ic"><i class="fa-solid fa-link"></i></div><div class="card-title">VPlink Task Manager</div></div>
         <div class="card-body">
-            <div class="info"><i class="fa-solid fa-circle-info"></i><span>Coupon Codes section থেকে code import করলেই প্রতিটি code-এর আগে https:// বসিয়ে AroLinks short link তৈরি হবে। এখানে আলাদা Task URL দিতে হবে না। AroLinks-এ completion যাচাই করে Pending task approve করুন।</span></div>
+            <div class="info"><i class="fa-solid fa-circle-info"></i><span>Coupon Codes section থেকে code import করলেই প্রতিটি code-এর আগে https:// বসিয়ে VPlink short link তৈরি হবে। এখানে আলাদা Task URL দিতে হবে না। VPlink-এ completion যাচাই করে Pending task approve করুন।</span></div>
         </div>
-        <div class="card-head"><div class="card-title">Link Inventory</div><button class="btn" type="button" onclick="loadAroLinkss()"><i class="fa-solid fa-rotate"></i> Refresh</button></div>
-        <div class="scroll" id="drop-links-box"><div class="empty">Loading AroLinks links...</div></div>
+        <div class="card-head"><div class="card-title">Link Inventory</div><button class="btn" type="button" onclick="loadVPlinks()"><i class="fa-solid fa-rotate"></i> Refresh</button></div>
+        <div class="scroll" id="drop-links-box"><div class="empty">Loading VPlink links...</div></div>
         <div class="card-head"><div class="card-title">Pending User Tasks</div></div>
         <div class="scroll" id="drop-pending-box"><div class="empty">Loading pending tasks...</div></div>
     </div>
@@ -446,7 +446,7 @@ body::before{background:radial-gradient(ellipse 70% 50% at 50% 0%,rgba(167,139,2
     <div class="card section-card" id="coupons">
         <div class="card-body" style="border-bottom:1px solid var(--line,#333)">
             <div class="card-head"><div class="card-ic"><i class="fa-solid fa-file-import"></i></div><div class="card-title">Bulk Import Coupon Codes</div></div>
-            <div class="info"><i class="fa-solid fa-circle-info"></i><span>Paste one code per line (up to 2,000 at a time). Accepted formats: DIABLO-44046186 or https://DIABLO-44046186.com. A URL without .com (https://DIABLO-44046186) is rejected. The system sends the exact .com destination to AroLinks.</span></div>
+            <div class="info"><i class="fa-solid fa-circle-info"></i><span>Paste one code per line (up to 2,000 at a time). Accepted formats: DIABLO-44046186 or https://DIABLO-44046186.com. A URL without .com (https://DIABLO-44046186) is rejected. The system sends the exact .com destination to VPlink.</span></div>
             <div class="field"><label>Coupon Codes — one per line</label><textarea id="bulk-coupon-codes" rows="6" placeholder="DIABLO-173CDC36&#10;DIABLO-AB12CD34&#10;https://DIABLO-9988AABB"></textarea></div>
             <div class="eng-grid">
                 <div class="field"><label>Credits per coupon</label><input id="bulk-coupon-credits" type="number" min="1" max="100000" value="4"></div>
@@ -563,7 +563,7 @@ function showAdminContent(){
 }
 
 async function refreshAll(){
-    loadStats(); loadSquads(); loadLogs(); loadEngineSettings(); loadCoupons(); loadUsers(); loadNotices(); loadHistory(); loadAroLinkss();
+    loadStats(); loadSquads(); loadLogs(); loadEngineSettings(); loadCoupons(); loadUsers(); loadNotices(); loadHistory(); loadVPlinks();
 }
 
 async function checkSession(){
@@ -773,7 +773,7 @@ async function createCoupon(){
     const count = Math.max(1, Math.min(20, parseInt((document.getElementById("cp-count")?.value) || "1", 10)));
     const msg = document.getElementById("cp-msg");
     msg.className = "msg";
-    msg.textContent = "Generating coupons and converting them through AroLinks…";
+    msg.textContent = "Generating coupons and converting them through VPlink…";
     if(!credits || credits < 1){ toast("Credits ≥ 1", "error"); return; }
     try{
         const r = await fetch("/api/admin/coupon/create", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({credits, count})});
@@ -784,8 +784,8 @@ async function createCoupon(){
             msg.innerHTML = "<b>✅ " + items.length + " coupon(s) generated and automatically converted.</b>" +
                 items.map(x => '<div style="margin-top:7px;overflow-wrap:anywhere"><b>'+esc(x.code)+'</b> · '+esc(x.short_url)+' <button class="adm-sm gold" type="button" onclick="copyCode(\''+esc(x.code)+'\')">Copy code</button></div>').join("") +
                 (d.failed ? "<div style='margin-top:8px'>Failed: "+d.failed+". "+(d.failures||[]).map(x=>esc(x.error||x.code||"Error")).join("; ")+"</div>" : "");
-            toast("Created " + items.length + " AroLinks coupon(s)", items.length ? "success" : "error");
-            loadCoupons(); loadStats(); loadAroLinkss();
+            toast("Created " + items.length + " VPlink coupon(s)", items.length ? "success" : "error");
+            loadCoupons(); loadStats(); loadVPlinks();
         } else { msg.className = "msg err"; msg.innerText = "❌ " + (d.error||"Failed"); }
     }catch(e){ msg.className = "msg err"; msg.innerText = "Network error"; }
 }
@@ -836,60 +836,60 @@ async function clearUsedCoupons(){
     }catch(e){ toast("Failed", "error"); }
 }
 
-async function loadAroLinkss(){
+async function loadVPlinks(){
     try{
         const r=await fetch("/api/admin/task-links");const d=await r.json();
         if(!d.ok)return;
         const box=document.getElementById("drop-links-box");
-        box.innerHTML=(d.links||[]).length?(d.links||[]).map(x=>`<div class="row"><div style="flex:1;min-width:180px"><div class="row-code">${esc(x.url)}</div><div class="row-meta">${x.coupon_code?`<span>Coupon: <b>${esc(x.coupon_code)}</b></span>`:""}<span>Status: <b>${esc(x.status||"available")}</b></span>${x.assigned_to?`<span>Assigned: <b>${esc(x.assigned_to)}</b></span>`:""}</div></div>${x.status==="available"?`<button class="adm-sm danger" onclick="deleteAroLinks('${esc(x.id)}')"><i class="fa-solid fa-trash"></i></button>`:""}</div>`).join(""):'<div class="empty">No links added yet</div>';
+        box.innerHTML=(d.links||[]).length?(d.links||[]).map(x=>`<div class="row"><div style="flex:1;min-width:180px"><div class="row-code">${esc(x.url)}</div><div class="row-meta">${x.coupon_code?`<span>Coupon: <b>${esc(x.coupon_code)}</b></span>`:""}<span>Status: <b>${esc(x.status||"available")}</b></span>${x.assigned_to?`<span>Assigned: <b>${esc(x.assigned_to)}</b></span>`:""}</div></div>${x.status==="available"?`<button class="adm-sm danger" onclick="deleteVPlink('${esc(x.id)}')"><i class="fa-solid fa-trash"></i></button>`:""}</div>`).join(""):'<div class="empty">No links added yet</div>';
         const pending=(d.links||[]).filter(x=>x.status==="assigned"&&x.assigned_to&&x.task_id);
         const pbox=document.getElementById("drop-pending-box");
         pbox.innerHTML=pending.length?pending.map(x=>`<div class="row"><div style="flex:1;min-width:180px"><div class="user-name">${esc(x.assigned_to)}</div><div class="row-meta"><span>Task: ${esc(x.task_id)}</span><span>Assigned link: ${esc(x.url)}</span></div></div><button class="adm-sm gold" onclick="approveDropTask('${esc(x.assigned_to)}','${esc(x.task_id)}')"><i class="fa-solid fa-check"></i> Verify & Issue Coupon</button></div>`).join(""):'<div class="empty">No pending tasks</div>';
     }catch(e){}
 }
-async function addAroLinkss(){
+async function addVPlinks(){
     const text=document.getElementById("drop-links-input").value;
     const msg=document.getElementById("drop-links-msg");msg.className="msg";
-    msg.textContent="Creating AroLinks short URLs…";
+    msg.textContent="Creating VPlink short URLs…";
     try{
         const r=await fetch("/api/admin/task-links/add",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text})});
         const d=await r.json();
         if(!d.ok){
             msg.className="msg err";
-            msg.textContent=d.error||"Could not create AroLinks links";
+            msg.textContent=d.error||"Could not create VPlink links";
             return;
         }
         const failed=(d.failed||[]).length;
         msg.className=failed?"msg err":"msg ok";
         msg.textContent="Created "+d.added+" short link(s)."+(failed?" "+failed+" URL(s) failed; check the input and try again.":"");
         if(d.added)document.getElementById("drop-links-input").value="";
-        loadAroLinkss();
+        loadVPlinks();
     }catch(e){msg.className="msg err";msg.textContent="Network error";}
 }
-async function deleteAroLinks(id){
-    if(!(await adminConfirm("Delete unused link","Remove this available AroLinks URL?")))return;
-    const r=await fetch("/api/admin/task-links/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})});const d=await r.json();toast(d.ok?"Link deleted":(d.error||"Failed"),d.ok?"success":"error");loadAroLinkss();
+async function deleteVPlink(id){
+    if(!(await adminConfirm("Delete unused link","Remove this available VPlink URL?")))return;
+    const r=await fetch("/api/admin/task-links/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})});const d=await r.json();toast(d.ok?"Link deleted":(d.error||"Failed"),d.ok?"success":"error");loadVPlinks();
 }
 async function approveDropTask(username,task_id){
-    if(!(await adminConfirm("Verify task completion","Confirm that "+username+" completed the task in your AroLinks dashboard? This will issue a one-time 4-credit coupon.")))return;
+    if(!(await adminConfirm("Verify task completion","Confirm that "+username+" completed the task in your VPlink dashboard? This will issue a one-time 4-credit coupon.")))return;
     const r=await fetch("/api/admin/task-links/approve",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,task_id})});const d=await r.json();
-    toast(d.ok?"Coupon issued: "+d.coupon:(d.error||"Failed"),d.ok?"success":"error");loadAroLinkss();loadCoupons();
+    toast(d.ok?"Coupon issued: "+d.coupon:(d.error||"Failed"),d.ok?"success":"error");loadVPlinks();loadCoupons();
 }
 
 async function importCouponCodes(){
     const codes=document.getElementById("bulk-coupon-codes").value;
     const credits=parseInt(document.getElementById("bulk-coupon-credits").value,10)||4;
     const msg=document.getElementById("bulk-coupon-msg");
-    msg.className="msg";msg.textContent="Converting coupon URLs through AroLinks…";
+    msg.className="msg";msg.textContent="Converting coupon URLs through VPlink…";
     try{
         const r=await fetch("/api/admin/coupon/import",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({codes,credits})});
         const d=await r.json();
         if(!d.ok){msg.className="msg err";msg.textContent=d.error||"Import failed";return;}
         msg.className="msg "+(d.invalid?"err":"ok");
-        msg.textContent="AroLinks created: "+d.added+" · Duplicates: "+d.duplicates+" · Invalid: "+d.invalid+" · Failed: "+(d.failed||0)+" · Credits each: "+d.credits;
+        msg.textContent="VPlink created: "+d.added+" · Duplicates: "+d.duplicates+" · Invalid: "+d.invalid+" · Failed: "+(d.failed||0)+" · Credits each: "+d.credits;
         if(d.added)document.getElementById("bulk-coupon-codes").value="";
         loadCoupons();loadStats();
-        toast("Created "+d.added+" AroLinks coupon task(s)","success");
+        toast("Created "+d.added+" VPlink coupon task(s)","success");
     }catch(e){msg.className="msg err";msg.textContent="Network error";}
 }
 
