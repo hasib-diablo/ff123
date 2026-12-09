@@ -3952,18 +3952,77 @@ async def api_admin_create_coupon(request):
     s = _current_user(request)
     if not s or not s.get("is_admin"):
         return aiohttp.web.json_response({"ok": False, "error": "Unauthorized"})
-    body = await request.json()
-    credits = max(1, int(body.get("credits", 1)))
-    count = max(1, min(20, int(body.get("count", 1))))
+    try:
+        body = await request.json()
+        credits = max(1, min(100000, int(body.get("credits", 4))))
+        count = max(1, min(20, int(body.get("count", 1))))
+    except (ValueError, TypeError):
+        return aiohttp.web.json_response({"ok": False, "error": "Invalid credits or quantity"})
+
+    api_token = os.environ.get("AROLINKS_API_TOKEN", "").strip()
+    if not api_token:
+        return aiohttp.web.json_response({"ok": False, "error": "AROLINKS_API_TOKEN is not configured in hosting Environment Variables."}, status=503)
+
     coupons = load_coupons()
-    codes = []
+    links = _load_task_links()
+    generated, failures = [], []
     now_t = time.time()
-    for _ in range(count):
-        code = "DIABLO-" + secrets.token_hex(4).upper()
-        coupons[code] = {"credits": credits, "created": now_t, "used_by": None}
-        codes.append(code)
-    save_coupons(coupons)
-    return aiohttp.web.json_response({"ok": True, "code": codes[0], "codes": codes, "credits": credits, "count": len(codes)})
+    timeout = aiohttp.ClientTimeout(total=25)
+
+    async with _task_pool_lock:
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            for _ in range(count):
+                code = ""
+                for attempt in range(10):
+                    candidate = "DIABLO-" + secrets.token_hex(4).upper()
+                    if candidate not in coupons:
+                        code = candidate
+                        break
+                if not code:
+                    failures.append({"error": "Could not generate a unique coupon code"})
+                    continue
+                destination = "https://" + code + ".com"
+                try:
+                    async with session.get("https://arolinks.com/api", params={"api": api_token, "url": destination}, allow_redirects=True) as response:
+                        if response.status != 200:
+                            failures.append({"code": code, "error": f"AroLinks returned HTTP {response.status}"})
+                            continue
+                        result = await response.json(content_type=None)
+                    if not isinstance(result, dict) or result.get("status") != "success":
+                        reason = result.get("message", "AroLinks could not shorten this coupon") if isinstance(result, dict) else "Invalid AroLinks response"
+                        failures.append({"code": code, "error": str(reason)[:180]})
+                        continue
+                    short_url = str(result.get("shortenedUrl") or "").strip()
+                    if not re.match(r"^https://arolinks\\.com/", short_url, re.I):
+                        failures.append({"code": code, "error": "AroLinks returned an invalid short URL"})
+                        continue
+                    coupons[code] = {
+                        "credits": credits, "created": now_t, "used_by": None,
+                        "source": "arolinks_coupon", "status": "unused",
+                        "destination_url": destination, "short_url": short_url
+                    }
+                    links.append({
+                        "id": secrets.token_hex(8), "url": short_url,
+                        "destination_url": destination, "coupon_code": code,
+                        "provider": "arolinks", "status": "available",
+                        "created_at": now_t
+                    })
+                    generated.append({"code": code, "destination_url": destination, "short_url": short_url, "credits": credits})
+                except asyncio.TimeoutError:
+                    failures.append({"code": code, "error": "AroLinks API request timed out"})
+                except Exception as exc:
+                    failures.append({"code": code, "error": f"AroLinks API error: {str(exc)[:150]}"})
+        if generated:
+            save_coupons(coupons)
+            _save_task_links(links)
+
+    return aiohttp.web.json_response({
+        "ok": bool(generated), "added": len(generated),
+        "codes": [x["code"] for x in generated], "generated": generated,
+        "failed": len(failures), "failures": failures[:20],
+        "credits": credits, "total": len(links),
+        "message": "Coupons automatically converted by AroLinks."
+    })
 
 
 def _normalize_coupon_code(value: Any) -> str:
