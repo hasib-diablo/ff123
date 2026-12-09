@@ -1204,6 +1204,44 @@ body {
 }
 </style>
 
+
+<style id="diablo-full-width-layout">
+/* Expand dashboard workspace across the available screen width */
+html, body { width:100% !important; max-width:none !important; }
+.shell {
+  width:calc(100% - 270px) !important;
+  max-width:none !important;
+  margin-left:270px !important;
+  margin-right:0 !important;
+  padding-left:14px !important;
+  padding-right:14px !important;
+}
+.tab-page,
+#page-home,
+#page-coupons,
+#page-history,
+#page-account {
+  width:100% !important;
+  max-width:none !important;
+}
+#page-coupons .card,
+#page-history .card,
+#page-account .card { max-width:none !important; width:100% !important; }
+@media (max-width:900px) {
+  .shell {
+    width:100% !important;
+    max-width:none !important;
+    margin:0 !important;
+    padding:12px 6px calc(112px + env(safe-area-inset-bottom)) !important;
+  }
+  .tab-page,
+  #page-home,
+  #page-coupons,
+  #page-history,
+  #page-account { width:100% !important; max-width:none !important; }
+  .card,.buy-banner { width:100% !important; }
+}
+</style>
 </head>
 <body>
 
