@@ -117,6 +117,9 @@ function togglePassword(id,btn){
   btn.innerHTML=input.type==="password"?'<i class="fa-regular fa-eye"></i>':'<i class="fa-regular fa-eye-slash"></i>';
 }
 async function getDeviceFingerprint(){
+  // Native Android ID works on the APK's local HTTP origin without HTTPS crypto.subtle.
+  try{if(window.DiabloDevice&&typeof window.DiabloDevice.getDeviceId==="function"){const id=window.DiabloDevice.getDeviceId();if(/^[a-f0-9]{64}$/.test(id))return id;}}catch(e){}
+
   const canvas=document.createElement("canvas");
   const ctx=canvas.getContext("2d");
   ctx.textBaseline="top";ctx.font="14px Arial";ctx.fillText("DIABLO-GLORY-device-check-2026",3,7);
