@@ -1283,6 +1283,14 @@ body {
             <i class="fa-solid fa-chevron-down bb-arrow"></i>
         </div>
 
+        <div class="card" id="drop-task-card">
+            <div class="card-head"><div class="card-ic"><i class="fa-solid fa-link"></i></div><div class="card-title">Earn 4 Credits · DropLink Task</div></div>
+            <div id="drop-task-status" style="font-size:12px;color:var(--dim);line-height:1.6;margin-bottom:12px">Get one unique task link. Your previous task must be redeemed before you can start another.</div>
+            <div id="drop-task-link-wrap" style="display:none;margin-bottom:12px;overflow-wrap:anywhere"><a id="drop-task-link" href="#" target="_blank" rel="noopener noreferrer" style="color:var(--gold);font-weight:800">Open assigned task</a></div>
+            <div id="drop-task-coupon-wrap" style="display:none;padding:12px;border:1px solid var(--line2);border-radius:10px;margin-bottom:12px"><div style="font-size:10px;color:var(--dim);margin-bottom:5px">YOUR REWARD COUPON</div><b id="drop-task-coupon" style="font-family:'JetBrains Mono',monospace;color:var(--gold);overflow-wrap:anywhere"></b><div style="font-size:10px;color:var(--dim);margin-top:5px">Redeem this coupon below to receive 4 credits and unlock your next task.</div></div>
+            <button class="launch-btn" id="drop-task-btn" type="button" onclick="getDropTask()"><i class="fa-solid fa-unlock-keyhole"></i> <span id="drop-task-btn-text">Get Credit Task</span></button>
+        </div>
+
         <div class="card">
             <div class="card-head"><div class="card-ic"><i class="fa-solid fa-bolt"></i></div><div class="card-title">Launch New Guild</div></div>
             <div class="launch-steps" aria-label="Guild launch steps"><div class="launch-step current"><span>01</span><b>Guild details</b></div><i class="step-line"></i><div class="launch-step"><span>02</span><b>Bot setup</b></div><i class="step-line"></i><div class="launch-step"><span>03</span><b>Launch</b></div></div>
@@ -1547,6 +1555,7 @@ async function loadMe(){
         document.getElementById("acc-credits").innerText = d.credits;
         document.getElementById("avatar-uname").innerText = "@" + d.username;
         updateLaunchButton();
+        loadDropTask();
     }catch(e){ location.href = "/"; }
 }
 
@@ -2643,7 +2652,43 @@ async function launchGroup(){
 }
 
 // Redeem
-async function redeemCoupon(){
+async async function loadDropTask(){
+    try{
+        const r=await fetch("/api/user/task"); const d=await r.json();
+        if(!d.ok)return;
+        const t=d.task||{status:"ready"};
+        const status=document.getElementById("drop-task-status");
+        const linkWrap=document.getElementById("drop-task-link-wrap");
+        const couponWrap=document.getElementById("drop-task-coupon-wrap");
+        const btn=document.getElementById("drop-task-btn");
+        const btnText=document.getElementById("drop-task-btn-text");
+        linkWrap.style.display="none";couponWrap.style.display="none";
+        if(t.status==="assigned"){
+            status.textContent="Your unique task link is assigned. Complete the task, then wait for admin verification.";
+            const link=document.getElementById("drop-task-link");link.href=t.url;link.textContent="Open your assigned DropLink task";
+            linkWrap.style.display="block";btn.disabled=true;btnText.textContent="Task assigned · Await verification";
+        }else if(t.status==="coupon_ready"){
+            status.textContent="Task approved! Redeem your coupon below to receive 4 credits.";
+            document.getElementById("drop-task-coupon").textContent=t.coupon_code||"";
+            couponWrap.style.display="block";btn.disabled=true;btnText.textContent="Redeem coupon below";
+        }else{
+            status.textContent="No active task. Get a unique DropLink URL. You must redeem the previous coupon before taking another task.";
+            btn.disabled=false;btnText.textContent="Get Credit Task";
+        }
+    }catch(e){}
+}
+async function getDropTask(){
+    const btn=document.getElementById("drop-task-btn");btn.disabled=true;
+    try{
+        const r=await fetch("/api/user/task/get",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+        const d=await r.json();
+        if(!d.ok){toast(d.error||"Could not assign task","error");btn.disabled=false;return;}
+        if(d.task&&d.task.url){window.open(d.task.url,"_blank","noopener");}
+        await loadDropTask();
+    }catch(e){toast("Network error","error");btn.disabled=false;}
+}
+
+function redeemCoupon(){
     const code = document.getElementById("coupon-input").value.trim().toUpperCase();
     const msg = document.getElementById("redeem-msg");
     msg.className = "msg";
@@ -2659,6 +2704,7 @@ async function redeemCoupon(){
             document.getElementById("acc-credits").innerText = d.new_balance;
             document.getElementById("coupon-input").value = "";
             updateLaunchButton();
+            await loadDropTask();
             toast("Redeemed!", "success");
         } else {
             msg.className = "msg err";
