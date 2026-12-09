@@ -446,7 +446,7 @@ body::before{background:radial-gradient(ellipse 70% 50% at 50% 0%,rgba(167,139,2
     <div class="card section-card" id="coupons">
         <div class="card-body" style="border-bottom:1px solid var(--line,#333)">
             <div class="card-head"><div class="card-ic"><i class="fa-solid fa-file-import"></i></div><div class="card-title">Bulk Import Coupon Codes</div></div>
-            <div class="info"><i class="fa-solid fa-circle-info"></i><span>Paste one code per line (up to 2,000 at a time). Both DIABLO-173CDC36 and https://DIABLO-173CDC36 are accepted. The system normalizes it to https://DIABLO-173CDC36 and sends it to AroLinks to create the task short link.</span></div>
+            <div class="info"><i class="fa-solid fa-circle-info"></i><span>Paste one code per line (up to 2,000 at a time). Accepted formats: DIABLO-44046186 or https://DIABLO-44046186.com. A URL without .com (https://DIABLO-44046186) is rejected. The system sends the exact .com destination to AroLinks.</span></div>
             <div class="field"><label>Coupon Codes — one per line</label><textarea id="bulk-coupon-codes" rows="6" placeholder="DIABLO-173CDC36&#10;DIABLO-AB12CD34&#10;https://DIABLO-9988AABB"></textarea></div>
             <div class="eng-grid">
                 <div class="field"><label>Credits per coupon</label><input id="bulk-coupon-credits" type="number" min="1" max="100000" value="4"></div>
@@ -904,7 +904,7 @@ async function loadCoupons(){
         box.innerHTML = list.map(c => `
             <div class="row" style="flex-wrap:wrap">
                 <div style="flex:1;min-width:160px">
-                    <div class="row-code">${esc("https://"+c.code)}</div>
+                    <div class="row-code">${esc("https://"+c.code+".com")}</div>
                     <div class="row-meta"><span><b>${c.credits}</b> credits</span>
                         ${c.used_by ? `<span class="used">Used by <b>${esc(c.used_by)}</b></span>` : (c.assigned_to ? `<span>Assigned to <b>${esc(c.assigned_to)}</b></span>` : '<span style="color:#4ade80">Unused</span>')}
                     </div>
