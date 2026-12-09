@@ -120,16 +120,20 @@ public class MainActivity extends Activity {
         webView.setHorizontalScrollBarEnabled(false);
         webView.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
         webView.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
-        webView.setNestedScrollingEnabled(true);
-        // Keep vertical drag gestures inside the WebView.
+        // Keep vertical finger drags inside the WebView; the parent must not steal them.
+        webView.setNestedScrollingEnabled(false);
         webView.setOnTouchListener((v, event) -> {
-            if (event.getActionMasked() == android.view.MotionEvent.ACTION_MOVE) {
-                if (v.getParent() != null) v.getParent().requestDisallowInterceptTouchEvent(true);
-            } else if (event.getActionMasked() == android.view.MotionEvent.ACTION_UP ||
-                       event.getActionMasked() == android.view.MotionEvent.ACTION_CANCEL) {
-                if (v.getParent() != null) v.getParent().requestDisallowInterceptTouchEvent(false);
+            int action = event.getActionMasked();
+            if (v.getParent() != null) {
+                if (action == android.view.MotionEvent.ACTION_DOWN ||
+                    action == android.view.MotionEvent.ACTION_MOVE) {
+                    v.getParent().requestDisallowInterceptTouchEvent(true);
+                } else if (action == android.view.MotionEvent.ACTION_UP ||
+                           action == android.view.MotionEvent.ACTION_CANCEL) {
+                    v.getParent().requestDisallowInterceptTouchEvent(false);
+                }
             }
-            return false;
+            return false; // Let WebView handle the gesture and scroll normally.
         });
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -143,7 +147,7 @@ public class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                view.evaluateJavascript("(function(){var s=document.getElementById('diablo-apk-scroll-fix');if(!s){s=document.createElement('style');s.id='diablo-apk-scroll-fix';document.head.appendChild(s);}s.textContent='html{height:auto!important;min-height:100%!important;overflow-x:hidden!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch!important;}body{height:auto!important;min-height:100vh!important;max-height:none!important;overflow-x:hidden!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch!important;touch-action:pan-y!important;}';var root=document.scrollingElement||document.documentElement;root.style.overflowY='auto';root.style.webkitOverflowScrolling='touch';})();", null);
+                view.evaluateJavascript("(function(){var s=document.getElementById('diablo-apk-scroll-fix');if(!s){s=document.createElement('style');s.id='diablo-apk-scroll-fix';document.head.appendChild(s);}s.textContent='html{height:auto!important;min-height:100%!important;max-height:none!important;overflow-x:hidden!important;overflow-y:scroll!important;-webkit-overflow-scrolling:touch!important;touch-action:pan-y!important;}body{display:block!important;position:relative!important;height:auto!important;min-height:100vh!important;max-height:none!important;overflow-x:hidden!important;overflow-y:visible!important;-webkit-overflow-scrolling:touch!important;touch-action:pan-y!important;}body>*{max-height:none!important;}.shell,.tab-page,.tab-page.active,#page-home,#page-coupons,#page-history,#page-account{height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;touch-action:pan-y!important;}';var root=document.scrollingElement||document.documentElement;root.style.setProperty('overflow-y','scroll','important');root.style.setProperty('height','auto','important');root.style.setProperty('max-height','none','important');})();", null);
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
