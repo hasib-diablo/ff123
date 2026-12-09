@@ -71,6 +71,35 @@ public class MainActivity extends Activity {
         brand.setTypeface(null, android.graphics.Typeface.BOLD);
         toolbar.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
 
+        // Fixed native scroll controls: always available even if dashboard CSS blocks touch scrolling.
+        TextView scrollUp = new TextView(this);
+        scrollUp.setText("↑");
+        scrollUp.setTextColor(android.graphics.Color.WHITE);
+        scrollUp.setTextSize(23);
+        scrollUp.setGravity(Gravity.CENTER);
+        scrollUp.setBackgroundColor(android.graphics.Color.rgb(35, 25, 58));
+        scrollUp.setPadding(10, 0, 10, 0);
+        scrollUp.setContentDescription("Scroll home up");
+        scrollUp.setOnClickListener(v -> {
+            if (webView != null) webView.smoothScrollBy(0, -Math.max(450, webView.getHeight() * 3 / 4));
+        });
+        toolbar.addView(scrollUp, new LinearLayout.LayoutParams(42, 42));
+
+        TextView scrollDown = new TextView(this);
+        scrollDown.setText("↓");
+        scrollDown.setTextColor(android.graphics.Color.WHITE);
+        scrollDown.setTextSize(23);
+        scrollDown.setGravity(Gravity.CENTER);
+        scrollDown.setBackgroundColor(android.graphics.Color.rgb(35, 25, 58));
+        scrollDown.setPadding(10, 0, 10, 0);
+        scrollDown.setContentDescription("Scroll home down");
+        scrollDown.setOnClickListener(v -> {
+            if (webView != null) webView.smoothScrollBy(0, Math.max(450, webView.getHeight() * 3 / 4));
+        });
+        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(42, 42);
+        scrollParams.setMargins(5, 0, 5, 0);
+        toolbar.addView(scrollDown, scrollParams);
+
         serverButton = new Button(this);
         serverButton.setText("STARTING...");
         serverButton.setTextSize(11);
