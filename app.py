@@ -91,7 +91,7 @@ os.environ.setdefault("DIABLO_DATA_DIR", DATA_DIR)
 _PERSISTENT_FILES = (
     "accounts.json", "token_cache.json", "devices.json", "glory.json",
     "clan_history.json", "clan_state.json", "users.json", "coupons.json",
-    "notices.json",
+    "task_links.json", "notices.json",
 )
 for _state_name in _PERSISTENT_FILES:
     _src, _dst = os.path.join(CURRENT_DIR, _state_name), os.path.join(DATA_DIR, _state_name)
