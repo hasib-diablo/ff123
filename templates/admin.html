@@ -909,7 +909,7 @@ async function loadCoupons(){
                 <div style="flex:1;min-width:160px">
                     <div class="row-code">${esc("https://"+c.code)}</div>
                     <div class="row-meta"><span><b>${c.credits}</b> credits</span>
-                        ${c.used_by ? `<span class="used">Used by <b>${esc(c.used_by)}</b></span>` : '<span style="color:#4ade80">${c.assigned_to ? "Assigned to "+esc(c.assigned_to) : "Unused"}</span>'}
+                        ${c.used_by ? `<span class="used">Used by <b>${esc(c.used_by)}</b></span>` : (c.assigned_to ? `<span>Assigned to <b>${esc(c.assigned_to)}</b></span>` : '<span style="color:#4ade80">Unused</span>')}
                     </div>
                 </div>
                 <div class="adm-acts">
