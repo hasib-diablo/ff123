@@ -568,7 +568,7 @@ async function refreshAll(){
 
 async function checkSession(){
     try{
-        const r = await fetch("/api/auth/me");
+        const r = await fetch("/api/admin/me", {credentials:"same-origin"});
         const d = await r.json();
         if(d.ok && d.is_admin) showAdminContent();
     }catch(e){}
@@ -1030,8 +1030,11 @@ async function manualRefreshAdmin(){
 }
 
 async function logout(){
-    await fetch("/api/auth/logout", {method:"POST"});
-    location.href = "/admin-panel";
+    try{
+        await fetch("/api/admin/logout", {method:"POST", credentials:"same-origin"});
+    }finally{
+        location.href = "/admin-panel";
+    }
 }
 
 checkSession();
