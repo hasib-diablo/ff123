@@ -2682,38 +2682,72 @@ async def api_account_restart(request):
 
 
 # User Auth APIs
+def _device_hash_from_request(body: dict) -> Optional[str]:
+    # The browser sends a deterministic fingerprint; only its server-side hash is stored.
+    raw = str(body.get("device_id") or "").strip().lower()
+    if not re.fullmatch(r"[a-f0-9]{64}", raw):
+        return None
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
 async def api_register(request):
-    body = await request.json()
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
     u = str(body.get("username", "")).strip().lower()
     p = str(body.get("password", "")).strip()
-    if not u or len(p) < 4:
-        return aiohttp.web.json_response({"ok": False, "error": "Invalid username or password"})
+    device_hash = _device_hash_from_request(body)
+    if not u or len(u) < 3 or len(p) < 4:
+        return aiohttp.web.json_response({"ok": False, "error": "Username must be at least 3 characters and password at least 4 characters"})
+    if not device_hash:
+        return aiohttp.web.json_response({"ok": False, "error": "Device verification failed. Please use a supported browser over HTTPS."})
     users = load_users()
     if u in users:
         return aiohttp.web.json_response({"ok": False, "error": "Username already exists"})
+    for existing_name, existing_user in users.items():
+        if existing_name != "admin" and not existing_user.get("is_admin") and existing_user.get("device_hash") == device_hash:
+            return aiohttp.web.json_response({"ok": False, "error": "This device has already registered an account. Only one account is allowed per device."})
     users[u] = {
         "password": _hash_password(p),
         "is_admin": False,
-        "credits": 20,
+        "credits": 4,
         "guilds": [],
+        "device_hash": device_hash,
         "created": time.time(),
     }
     save_users(users)
-    return aiohttp.web.json_response({"ok": True})
+    return aiohttp.web.json_response({"ok": True, "credits": 4})
 
 
 async def api_login(request):
-    body = await request.json()
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
     u = str(body.get("username", "")).strip().lower()
     p = str(body.get("password", "")).strip()
+    device_hash = _device_hash_from_request(body)
     users = load_users()
     user_rec = users.get(u)
     if not user_rec or user_rec.get("password") != _hash_password(p):
         return aiohttp.web.json_response({"ok": False, "error": "Invalid credentials"})
+    if not user_rec.get("is_admin"):
+        if not device_hash:
+            return aiohttp.web.json_response({"ok": False, "error": "Device verification failed. Please use a supported browser over HTTPS."})
+        bound_hash = user_rec.get("device_hash")
+        if bound_hash and not hmac.compare_digest(str(bound_hash), device_hash):
+            return aiohttp.web.json_response({"ok": False, "error": "This account is locked to its registered device."})
+        if not bound_hash:
+            for other_name, other_user in users.items():
+                if other_name != u and other_name != "admin" and not other_user.get("is_admin") and other_user.get("device_hash") == device_hash:
+                    return aiohttp.web.json_response({"ok": False, "error": "This device is already linked to another account."})
+            user_rec["device_hash"] = device_hash
+            save_users(users)
     tok = _make_session_token()
     _sessions[tok] = {"username": u, "is_admin": user_rec.get("is_admin", False)}
     resp = aiohttp.web.json_response({"ok": True, "is_admin": user_rec.get("is_admin", False)})
-    resp.set_cookie("session", tok, max_age=86400 * 7, httponly=True)
+    resp.set_cookie("session", tok, max_age=86400 * 7, httponly=True, secure=request.secure, samesite="Lax")
     return resp
 
 
