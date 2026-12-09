@@ -435,7 +435,7 @@ body::before{background:radial-gradient(ellipse 70% 50% at 50% 0%,rgba(167,139,2
     <div class="card section-card" id="drop-tasks">
         <div class="card-head"><div class="card-ic"><i class="fa-solid fa-link"></i></div><div class="card-title">DropLink Task Manager</div></div>
         <div class="card-body">
-            <div class="info"><i class="fa-solid fa-circle-info"></i><span>Paste one DropLink URL per line. Each URL is assigned to one user only. Verify task completion in your DropLink account before approving; approval generates a unique 4-credit coupon.</span></div>
+            <div class="info"><i class="fa-solid fa-circle-info"></i><span>Paste destination URLs (one per line). The server will shorten each one through your DropLink API token. Each generated short link is assigned to one user only. Verify task completion in DropLink before approving a unique 4-credit coupon.</span></div>
             <div class="field"><label>DropLink URLs (one per line)</label><textarea id="drop-links-input" rows="5" placeholder="https://droplink.co/your-link-1&#10;https://droplink.co/your-link-2"></textarea></div>
             <button class="btn btn-gold" type="button" onclick="addDropLinks()"><i class="fa-solid fa-plus"></i> Add URLs</button>
             <div id="drop-links-msg" class="msg"></div>
@@ -842,9 +842,20 @@ async function loadDropLinks(){
 async function addDropLinks(){
     const text=document.getElementById("drop-links-input").value;
     const msg=document.getElementById("drop-links-msg");msg.className="msg";
-    try{const r=await fetch("/api/admin/task-links/add",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text})});const d=await r.json();
-    if(!d.ok){msg.className="msg err";msg.textContent=d.error||"Could not add links";return;}
-    msg.className="msg ok";msg.textContent="Added "+d.added+" new URL(s).";document.getElementById("drop-links-input").value="";loadDropLinks();
+    msg.textContent="Creating DropLink short URLs…";
+    try{
+        const r=await fetch("/api/admin/task-links/add",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text})});
+        const d=await r.json();
+        if(!d.ok){
+            msg.className="msg err";
+            msg.textContent=d.error||"Could not create DropLink links";
+            return;
+        }
+        const failed=(d.failed||[]).length;
+        msg.className=failed?"msg err":"msg ok";
+        msg.textContent="Created "+d.added+" short link(s)."+(failed?" "+failed+" URL(s) failed; check the input and try again.":"");
+        if(d.added)document.getElementById("drop-links-input").value="";
+        loadDropLinks();
     }catch(e){msg.className="msg err";msg.textContent="Network error";}
 }
 async function deleteDropLink(id){
