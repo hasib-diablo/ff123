@@ -1130,6 +1130,80 @@ body {
 }
 </style>
 
+
+<style id="diablo-desktop-site-layout">
+/* Full desktop dashboard: fixed left rail, wide workspace, desktop card grids */
+@media (min-width: 901px) {
+  html, body {
+    min-width: 900px !important;
+    width: 100% !important;
+    overflow-x: hidden !important;
+  }
+  body {
+    min-height: 100vh !important;
+    padding: 0 0 48px 0 !important;
+  }
+  .topbar {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 220 !important;
+    height: 76px !important;
+    margin-left: 274px !important;
+    width: calc(100% - 274px) !important;
+    padding: 0 clamp(24px, 3vw, 54px) !important;
+    border-bottom: 1px solid rgba(168,85,247,.18) !important;
+    backdrop-filter: blur(22px) saturate(145%) !important;
+  }
+  .nav {
+    position: fixed !important;
+    left: 18px !important;
+    top: 18px !important;
+    bottom: 18px !important;
+    width: 238px !important;
+    height: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: flex-start !important;
+    padding: 104px 13px 16px !important;
+    border-radius: 22px !important;
+  }
+  .nav-btn {
+    width: 100% !important;
+    min-height: 50px !important;
+    flex: 0 0 auto !important;
+    flex-direction: row !important;
+    justify-content: flex-start !important;
+    font-size: 12px !important;
+  }
+  .nav-btn i { width: 19px !important; font-size: 15px !important; }
+  .shell {
+    width: min(1540px, calc(100% - 330px)) !important;
+    max-width: 1540px !important;
+    margin: 0 34px 0 292px !important;
+    padding: 30px 18px 72px !important;
+  }
+  .tab-page { width: 100%; }
+  #page-home > .card,
+  #page-home > .buy-banner { width: 100%; }
+  .card { padding: 24px !important; border-radius: 20px !important; }
+  .buy-banner { min-height: 94px; padding: 22px 26px !important; }
+  .gc-cards-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 16px !important;
+  }
+  .form-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .form-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #page-coupons, #page-history, #page-account { max-width: 1180px !important; }
+}
+@media (min-width: 1500px) {
+  .shell { margin-left: 300px !important; width: calc(100% - 350px) !important; }
+  .gc-cards-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+}
+@media (max-width: 900px) {
+  .topbar { position: relative !important; margin-left: 0 !important; width: 100% !important; }
+}
+</style>
+
 </head>
 <body>
 
