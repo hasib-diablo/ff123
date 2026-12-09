@@ -1287,7 +1287,7 @@ body {
             <div class="card-head"><div class="card-ic"><i class="fa-solid fa-link"></i></div><div class="card-title">Earn 4 Credits · AroLinks Task</div></div>
             <div id="drop-task-status" style="font-size:12px;color:var(--dim);line-height:1.6;margin-bottom:12px">Get one unique task link. Your previous task must be redeemed before you can start another.</div>
             <div id="drop-task-link-wrap" style="display:none;margin-bottom:12px;overflow-wrap:anywhere"><a id="drop-task-link" href="#" target="_blank" rel="noopener noreferrer" style="color:var(--gold);font-weight:800">Open assigned task</a></div>
-            <div id="drop-task-coupon-wrap" style="display:none;padding:12px;border:1px solid var(--line2);border-radius:10px;margin-bottom:12px"><div style="font-size:10px;color:var(--dim);margin-bottom:5px">YOUR REWARD COUPON</div><b id="drop-task-coupon" style="font-family:'JetBrains Mono',monospace;color:var(--gold);overflow-wrap:anywhere"></b><div style="font-size:10px;color:var(--dim);margin-top:5px">Redeem this coupon below to receive 4 credits and unlock your next task.</div></div>
+            <div id="drop-task-coupon-wrap" style="display:none;padding:12px;border:1px solid var(--line2);border-radius:10px;margin-bottom:12px"><div style="font-size:10px;color:var(--dim);margin-bottom:5px">YOUR REWARD COUPON</div><b id="drop-task-coupon" style="font-family:'JetBrains Mono',monospace;color:var(--gold);overflow-wrap:anywhere"></b><div style="font-size:10px;color:var(--dim);margin-top:5px">Copy the code, remove the https:// prefix, then redeem below to receive 4 credits and unlock your next task.</div></div>
             <button class="launch-btn" id="drop-task-btn" type="button" onclick="getDropTask()"><i class="fa-solid fa-unlock-keyhole"></i> <span id="drop-task-btn-text">Get Credit Task</span></button>
         </div>
 
@@ -2669,7 +2669,7 @@ async function loadDropTask(){
             linkWrap.style.display="block";btn.disabled=true;btnText.textContent="Task assigned · Await verification";
         }else if(t.status==="coupon_ready"){
             status.textContent="Task approved! Redeem your coupon below to receive 4 credits.";
-            document.getElementById("drop-task-coupon").textContent=t.coupon_code||"";
+            document.getElementById("drop-task-coupon").textContent=t.coupon_code ? "https://"+String(t.coupon_code).replace(/^https?:\\/\\//i,"") : "";
             couponWrap.style.display="block";btn.disabled=true;btnText.textContent="Redeem coupon below";
         }else{
             status.textContent="No active task. Get a unique AroLinks URL. You must redeem the previous coupon before taking another task.";
