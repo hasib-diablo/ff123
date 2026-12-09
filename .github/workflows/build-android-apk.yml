@@ -5,6 +5,14 @@ on:
   push:
     paths:
       - 'android/**'
+      - 'app.py'
+      - 'br_engine.py'
+      - 'guest_generator.py'
+      - '*_pb2.py'
+      - 'message_ids.py'
+      - 'requirements.txt'
+      - 'templates/**'
+      - 'assets/**'
       - '.github/workflows/build-android-apk.yml'
 
 permissions:
@@ -12,7 +20,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -21,23 +29,19 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Set up Python for Chaquopy
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10.19'
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
-      - name: Build debug APK
-        run: gradle -p android assembleDebug
+          gradle-version: '8.0.2'
+      - name: Build embedded Android APK
+        run: gradle -p android assembleDebug --stacktrace
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: DIABLO-GLORY-Android-APK
+          name: DIABLO-GLORY-Phone-Backend-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-      - name: Upload PC launcher package
-        uses: actions/upload-artifact@v4
-        with:
-          name: DIABLO-GLORY-PC-Launcher
-          path: |
-            start_windows.bat
-            requirements.txt
-            android/README.md
