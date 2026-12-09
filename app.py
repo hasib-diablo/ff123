@@ -120,6 +120,7 @@ GLORY_FILE = os.path.join(DATA_DIR, "glory.json")
 CLAN_HISTORY_FILE = os.path.join(DATA_DIR, "clan_history.json")
 USERS_FILE = os.path.join(DATA_DIR, "users.json")
 COUPONS_FILE = os.path.join(DATA_DIR, "coupons.json")
+TASK_LINKS_FILE = os.path.join(DATA_DIR, "task_links.json")
 NOTICES_FILE = os.path.join(DATA_DIR, "notices.json")
 TEMPLATES_DIR = os.path.join(CURRENT_DIR, "templates")
 ASSETS_DIR = os.path.join(CURRENT_DIR, "assets")
@@ -2832,12 +2833,19 @@ async def api_redeem(request):
     coupons = load_coupons()
     if code not in coupons or coupons[code].get("used_by"):
         return aiohttp.web.json_response({"ok": False, "error": "Invalid or expired coupon"})
-    credits = coupons[code].get("credits", 0)
+    coupon = coupons[code]
+    assigned_to = coupon.get("assigned_to")
+    if assigned_to and assigned_to != s["username"]:
+        return aiohttp.web.json_response({"ok": False, "error": "This coupon belongs to another user"})
+    credits = coupon.get("credits", 0)
     coupons[code]["used_by"] = s["username"]
     coupons[code]["used_at"] = time.time()
     save_coupons(coupons)
     users = load_users()
     users[s["username"]]["credits"] = users[s["username"]].get("credits", 0) + credits
+    task = users[s["username"]].get("task_reward") or {}
+    if coupon.get("task_id") and task.get("task_id") == coupon.get("task_id"):
+        users[s["username"]]["task_reward"] = {"status": "ready", "last_redeemed": time.time()}
     save_users(users)
     return aiohttp.web.json_response({"ok": True, "credits_added": credits, "new_balance": users[s["username"]]["credits"]})
 
@@ -3606,6 +3614,146 @@ async def api_clan_reset_baseline(request):
     return aiohttp.web.json_response(data)
 
 
+
+
+# ==================== DROPLINK TASK REWARDS ====================
+_task_pool_lock = asyncio.Lock()
+
+def _load_task_links():
+    try:
+        with open(TASK_LINKS_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+def _save_task_links(items):
+    tmp = TASK_LINKS_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(items, f, indent=2)
+    os.replace(tmp, TASK_LINKS_FILE)
+
+async def api_user_task(request):
+    s = _current_user(request)
+    if not s:
+        return aiohttp.web.json_response({"ok": False, "error": "Not logged in"}, status=401)
+    u = load_users().get(s["username"], {})
+    task = u.get("task_reward") or {"status": "ready"}
+    return aiohttp.web.json_response({"ok": True, "task": task})
+
+async def api_user_task_get(request):
+    s = _current_user(request)
+    if not s:
+        return aiohttp.web.json_response({"ok": False, "error": "Not logged in"}, status=401)
+    async with _task_pool_lock:
+        users = load_users()
+        u = users.get(s["username"])
+        if not u:
+            return aiohttp.web.json_response({"ok": False, "error": "User not found"}, status=404)
+        task = u.get("task_reward") or {"status": "ready"}
+        if task.get("status") in ("assigned", "coupon_ready"):
+            return aiohttp.web.json_response({"ok": True, "task": task, "reused": True})
+        if task.get("status") != "ready":
+            return aiohttp.web.json_response({"ok": False, "error": "Redeem your previous coupon before starting another task"})
+        links = _load_task_links()
+        item = next((x for x in links if x.get("status") == "available"), None)
+        if not item:
+            return aiohttp.web.json_response({"ok": False, "error": "No task links are available right now"})
+        task_id = secrets.token_hex(12)
+        item.update({"status": "assigned", "assigned_to": s["username"], "task_id": task_id, "assigned_at": time.time()})
+        task = {"status": "assigned", "task_id": task_id, "link_id": item["id"], "url": item["url"], "assigned_at": item["assigned_at"]}
+        u["task_reward"] = task
+        _save_task_links(links)
+        save_users(users)
+        return aiohttp.web.json_response({"ok": True, "task": task})
+
+async def api_admin_task_links(request):
+    s = _current_user(request)
+    if not s or not s.get("is_admin"):
+        return aiohttp.web.json_response({"ok": False, "error": "Unauthorized"}, status=401)
+    links = _load_task_links()
+    safe = [{k:v for k,v in x.items() if k != "url" or True} for x in links]
+    return aiohttp.web.json_response({"ok": True, "links": safe, "total": len(links), "available": sum(1 for x in links if x.get("status") == "available"), "assigned": sum(1 for x in links if x.get("status") == "assigned"), "completed": sum(1 for x in links if x.get("status") == "completed")})
+
+async def api_admin_task_links_add(request):
+    s = _current_user(request)
+    if not s or not s.get("is_admin"):
+        return aiohttp.web.json_response({"ok": False, "error": "Unauthorized"}, status=401)
+    body = await request.json()
+    raw = body.get("urls", body.get("text", ""))
+    values = raw if isinstance(raw, list) else str(raw).splitlines()
+    cleaned = []
+    for value in values:
+        url = str(value).strip()
+        if not url:
+            continue
+        if not re.match(r"^https?://", url, re.I):
+            return aiohttp.web.json_response({"ok": False, "error": "Every link must start with http:// or https://"})
+        cleaned.append(url)
+    if not cleaned:
+        return aiohttp.web.json_response({"ok": False, "error": "Paste at least one DropLink URL"})
+    async with _task_pool_lock:
+        links = _load_task_links()
+        known = {x.get("url") for x in links}
+        added = 0
+        for url in cleaned:
+            if url in known:
+                continue
+            links.append({"id": secrets.token_hex(8), "url": url, "status": "available", "created_at": time.time()})
+            known.add(url)
+            added += 1
+        _save_task_links(links)
+    return aiohttp.web.json_response({"ok": True, "added": added, "total": len(links)})
+
+async def api_admin_task_links_delete(request):
+    s = _current_user(request)
+    if not s or not s.get("is_admin"):
+        return aiohttp.web.json_response({"ok": False, "error": "Unauthorized"}, status=401)
+    body = await request.json()
+    link_id = str(body.get("id", ""))
+    async with _task_pool_lock:
+        links = _load_task_links()
+        item = next((x for x in links if x.get("id") == link_id), None)
+        if not item:
+            return aiohttp.web.json_response({"ok": False, "error": "Link not found"})
+        if item.get("status") != "available":
+            return aiohttp.web.json_response({"ok": False, "error": "An assigned link cannot be deleted"})
+        links = [x for x in links if x.get("id") != link_id]
+        _save_task_links(links)
+    return aiohttp.web.json_response({"ok": True})
+
+async def api_admin_task_approve(request):
+    s = _current_user(request)
+    if not s or not s.get("is_admin"):
+        return aiohttp.web.json_response({"ok": False, "error": "Unauthorized"}, status=401)
+    body = await request.json()
+    username = str(body.get("username", "")).strip()
+    task_id = str(body.get("task_id", "")).strip()
+    async with _task_pool_lock:
+        users = load_users()
+        u = users.get(username)
+        task = (u or {}).get("task_reward") or {}
+        if not u or task.get("status") != "assigned" or task.get("task_id") != task_id:
+            return aiohttp.web.json_response({"ok": False, "error": "Task is no longer pending"})
+        links = _load_task_links()
+        item = next((x for x in links if x.get("id") == task.get("link_id") and x.get("task_id") == task_id and x.get("assigned_to") == username), None)
+        if not item:
+            return aiohttp.web.json_response({"ok": False, "error": "Assigned link record not found"})
+        coupons = load_coupons()
+        code = "DROP-" + secrets.token_hex(5).upper()
+        coupons[code] = {"credits": 4, "created": time.time(), "used_by": None, "assigned_to": username, "task_id": task_id}
+        item["status"] = "completed"
+        item["completed_at"] = time.time()
+        task["status"] = "coupon_ready"
+        task["coupon_code"] = code
+        task["approved_at"] = time.time()
+        u["task_reward"] = task
+        save_coupons(coupons)
+        save_users(users)
+        _save_task_links(links)
+    return aiohttp.web.json_response({"ok": True, "coupon": code, "username": username, "credits": 4})
+
+
 # Admin Panel APIs
 async def api_admin_login(request):
     try:
@@ -3956,6 +4104,12 @@ def create_web_app() -> aiohttp.web.Application:
     app.router.add_post("/api/auth/logout", api_logout)
     app.router.add_get("/api/auth/me", api_me)
     app.router.add_post("/api/user/redeem", api_redeem)
+    app.router.add_get("/api/user/task", api_user_task)
+    app.router.add_post("/api/user/task/get", api_user_task_get)
+    app.router.add_get("/api/admin/task-links", api_admin_task_links)
+    app.router.add_post("/api/admin/task-links/add", api_admin_task_links_add)
+    app.router.add_post("/api/admin/task-links/delete", api_admin_task_links_delete)
+    app.router.add_post("/api/admin/task-links/approve", api_admin_task_approve)
     app.router.add_post("/api/user/start_guild", api_start_guild)
     app.router.add_post("/api/user/change_password", api_change_password)
     app.router.add_get("/api/user/squad_info", api_squad_info)
