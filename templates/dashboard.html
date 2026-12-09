@@ -1306,7 +1306,7 @@ body {
 <!-- Topbar -->
 <div class="topbar">
     <div class="tb-left">
-        <div class="tb-logo"><img src="https://diablo-glory-v3.up.railway.app/assets/guild-emblem.png" alt=""></div>
+        <div class="tb-logo"><img src="/assets/diablo-app-icon.svg" alt="DIABLO GLORY logo" onerror="this.onerror=null;this.src='/assets/diablo-app-icon.svg?v=1'"></div>
         <div class="tb-brand">DIABLO<span> GLORY</span></div>
         <div class="tb-pill pro-badge" aria-label="PRO badge"><i class="fa-solid fa-crown pro-mark" aria-hidden="true"></i><span>PRO</span></div>
     </div>
@@ -2045,7 +2045,7 @@ function renderClanBundleParts(cid, clanTeams, accs, logs, statsData){
             <div class="ch-pill"><i class="fa-solid fa-star"></i>${activeMatchesSum > 0 ? `${activeMatchesSum} LIVE MATCHES` : `${clanTeams.length} SQUAD${clanTeams.length > 1 ? "S" : ""}`}</div>
             <div class="ch-top">
                 <div class="ch-left">
-                    <div class="ch-avatar"><img src="https://diablo-glory-v3.up.railway.app/assets/guild-emblem.png" alt=""><span class="lv">LV.${lv}</span></div>
+                    <div class="ch-avatar"><img src="/assets/diablo-app-icon.svg" alt=""><span class="lv">LV.${lv}</span></div>
                     <div style="min-width:0">
                         <div class="ch-title">${esc(clanName)}</div>
                         ${slogan ? `<div class="ch-slogan">"${esc(slogan)}"</div>` : ""}
