@@ -3943,7 +3943,7 @@ async def api_admin_task_links_add(request):
                 try:
                     async with session.get(
                         "https://arolinks.com/api",
-                        params={"api": api_token, "url": destination, "alias": ("diablo" + secrets.token_hex(4))},
+                        params={"api": api_token, "url": destination},
                         allow_redirects=True
                     ) as response:
                         if response.status != 200:
@@ -4112,7 +4112,7 @@ async def api_admin_create_coupon(request):
                     continue
                 destination = "https://" + code + ".com"
                 try:
-                    async with session.get("https://arolinks.com/api", params={"api": api_token, "url": destination, "alias": code.lower()}, allow_redirects=True) as response:
+                    async with session.get("https://arolinks.com/api", params={"api": api_token, "url": destination}, allow_redirects=True) as response:
                         if response.status != 200:
                             failures.append({"code": code, "error": f"AroLinks returned HTTP {response.status}"})
                             continue
@@ -4223,7 +4223,7 @@ async def api_admin_import_coupons(request):
                 try:
                     async with session.get(
                         "https://arolinks.com/api",
-                        params={"api": api_token, "url": destination, "alias": code.lower()},
+                        params={"api": api_token, "url": destination},
                         allow_redirects=True
                     ) as response:
                         if response.status != 200:
