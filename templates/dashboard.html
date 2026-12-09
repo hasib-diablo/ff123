@@ -2669,7 +2669,7 @@ async function loadDropTask(){
             linkWrap.style.display="block";btn.disabled=true;btnText.textContent="Task assigned · Await verification";
         }else if(t.status==="coupon_ready"){
             status.textContent="Task approved! Redeem your coupon below to receive 4 credits.";
-            document.getElementById("drop-task-coupon").textContent=t.coupon_code ? "https://"+String(t.coupon_code).replace("https://","").replace("http://","") : "";
+            document.getElementById("drop-task-coupon").textContent=t.coupon_code ? "https://"+String(t.coupon_code).replace(/^https?:\\/\\//i,"").replace(/\\.com\\/?$/i,"")+".com" : "";
             couponWrap.style.display="block";btn.disabled=true;btnText.textContent="Redeem coupon below";
         }else{
             status.textContent="No active task. Get a unique AroLinks URL. You must redeem the previous coupon before taking another task.";
