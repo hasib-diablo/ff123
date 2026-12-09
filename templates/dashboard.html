@@ -1205,41 +1205,45 @@ body {
 </style>
 
 
-<style id="diablo-full-width-layout">
-/* Expand dashboard workspace across the available screen width */
-html, body { width:100% !important; max-width:none !important; }
+
+
+<style id="diablo-bottom-height-fix">
+/* Keep the existing width; give the page and its final content room below. */
+html, body {
+  height:auto !important;
+  min-height:100% !important;
+  max-height:none !important;
+}
+body {
+  padding-bottom:calc(150px + env(safe-area-inset-bottom)) !important;
+}
 .shell {
-  width:calc(100% - 270px) !important;
-  max-width:none !important;
-  margin-left:270px !important;
-  margin-right:0 !important;
-  padding-left:14px !important;
-  padding-right:14px !important;
+  padding-bottom:calc(170px + env(safe-area-inset-bottom)) !important;
+  min-height:100vh !important;
+  box-sizing:border-box !important;
 }
 .tab-page,
+.tab-page.active,
 #page-home,
 #page-coupons,
 #page-history,
 #page-account {
-  width:100% !important;
-  max-width:none !important;
+  height:auto !important;
+  min-height:calc(100vh + 100px) !important;
+  max-height:none !important;
+  overflow:visible !important;
+  box-sizing:border-box !important;
 }
-#page-coupons .card,
-#page-history .card,
-#page-account .card { max-width:none !important; width:100% !important; }
 @media (max-width:900px) {
-  .shell {
-    width:100% !important;
-    max-width:none !important;
-    margin:0 !important;
-    padding:12px 6px calc(112px + env(safe-area-inset-bottom)) !important;
-  }
-  .tab-page,
+  body { padding-bottom:calc(160px + env(safe-area-inset-bottom)) !important; }
+  .shell { padding-bottom:calc(190px + env(safe-area-inset-bottom)) !important; }
+  .tab-page.active,
   #page-home,
   #page-coupons,
   #page-history,
-  #page-account { width:100% !important; max-width:none !important; }
-  .card,.buy-banner { width:100% !important; }
+  #page-account {
+    min-height:calc(100svh + 140px) !important;
+  }
 }
 </style>
 </head>
