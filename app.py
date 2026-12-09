@@ -13,6 +13,7 @@ import json
 import os
 import random
 import re
+import shutil
 import secrets
 import socket
 import ssl
@@ -76,19 +77,53 @@ CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 WEB_HOST = "0.0.0.0"
 WEB_PORT = int(os.environ.get("PORT", 20000))
 
-ACCOUNTS_FILE = os.path.join(CURRENT_DIR, "accounts.json")
-TOKEN_CACHE_FILE = os.path.join(CURRENT_DIR, "token_cache.json")
-DEVICES_FILE = os.path.join(CURRENT_DIR, "devices.json")
-GLORY_FILE = os.path.join(CURRENT_DIR, "glory.json")
-CLAN_HISTORY_FILE = os.path.join(CURRENT_DIR, "clan_history.json")
-USERS_FILE = os.path.join(CURRENT_DIR, "users.json")
-COUPONS_FILE = os.path.join(CURRENT_DIR, "coupons.json")
-NOTICES_FILE = os.path.join(CURRENT_DIR, "notices.json")
-TEAMS_DIR = os.path.join(CURRENT_DIR, "teams")
+# Mount a Railway Volume at /data and set DATA_DIR=/data.
+# This keeps user accounts, passwords, credits, coupons and squad files across deploys.
+DATA_DIR = (
+    os.environ.get("DIABLO_DATA_DIR")
+    or os.environ.get("DATA_DIR")
+    or ("/data" if os.path.isdir("/data") else CURRENT_DIR)
+)
+os.makedirs(DATA_DIR, exist_ok=True)
+os.environ.setdefault("DIABLO_DATA_DIR", DATA_DIR)
+
+# One-time migration from the old ephemeral app directory; never overwrite saved volume data.
+_PERSISTENT_FILES = (
+    "accounts.json", "token_cache.json", "devices.json", "glory.json",
+    "clan_history.json", "clan_state.json", "users.json", "coupons.json",
+    "notices.json",
+)
+for _state_name in _PERSISTENT_FILES:
+    _src, _dst = os.path.join(CURRENT_DIR, _state_name), os.path.join(DATA_DIR, _state_name)
+    if os.path.isfile(_src) and not os.path.exists(_dst):
+        try:
+            shutil.copy2(_src, _dst)
+        except Exception as _copy_error:
+            print(f"[DIABLO WARN] Could not migrate {_state_name}: {_copy_error}")
+
+_legacy_teams = os.path.join(CURRENT_DIR, "teams")
+TEAMS_DIR = os.path.join(DATA_DIR, "teams")
+os.makedirs(TEAMS_DIR, exist_ok=True)
+if os.path.isdir(_legacy_teams):
+    for _team_name in os.listdir(_legacy_teams):
+        _src, _dst = os.path.join(_legacy_teams, _team_name), os.path.join(TEAMS_DIR, _team_name)
+        if os.path.isfile(_src) and not os.path.exists(_dst):
+            try:
+                shutil.copy2(_src, _dst)
+            except Exception as _copy_error:
+                print(f"[DIABLO WARN] Could not migrate team file {_team_name}: {_copy_error}")
+
+ACCOUNTS_FILE = os.path.join(DATA_DIR, "accounts.json")
+TOKEN_CACHE_FILE = os.path.join(DATA_DIR, "token_cache.json")
+DEVICES_FILE = os.path.join(DATA_DIR, "devices.json")
+GLORY_FILE = os.path.join(DATA_DIR, "glory.json")
+CLAN_HISTORY_FILE = os.path.join(DATA_DIR, "clan_history.json")
+USERS_FILE = os.path.join(DATA_DIR, "users.json")
+COUPONS_FILE = os.path.join(DATA_DIR, "coupons.json")
+NOTICES_FILE = os.path.join(DATA_DIR, "notices.json")
 TEMPLATES_DIR = os.path.join(CURRENT_DIR, "templates")
 ASSETS_DIR = os.path.join(CURRENT_DIR, "assets")
 
-os.makedirs(TEAMS_DIR, exist_ok=True)
 os.makedirs(TEMPLATES_DIR, exist_ok=True)
 os.makedirs(ASSETS_DIR, exist_ok=True)
 
