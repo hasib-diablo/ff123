@@ -3732,7 +3732,7 @@ async def api_admin_task_links_add(request):
                         failures.append({"url": destination, "error": str(message)[:240]})
                         continue
                     short_url = str(result.get("shortenedUrl") or "").strip()
-                    if not re.match(r"^https://droplink\\.co/", short_url, re.I):
+                    if not re.match(r"^https://droplink\.co/", short_url, re.I):
                         failures.append({"url": destination, "error": "DropLink returned an invalid shortened URL"})
                         continue
                     if short_url in known_short_urls:
