@@ -619,6 +619,23 @@ def load_all_team_files() -> list:
             try:
                 with open(os.path.join(TEAMS_DIR, f), "r", encoding="utf-8") as fp:
                     d = json.load(fp)
+                    # Safely backfill ownership for legacy squad files only when
+                    # exactly one account's private guild history matches the clan.
+                    if not str(d.get("owner_username") or "").strip():
+                        clan_key = str(d.get("clan_id") or "")
+                        possible_owners = {
+                            str(uname).strip().lower()
+                            for uname, urec in load_users().items()
+                            if any(
+                                str(g.get("clan_id") or g.get("guild_id") or "") == clan_key
+                                for g in (urec.get("guilds") or [])
+                                if isinstance(g, dict)
+                            )
+                        } if clan_key else set()
+                        if len(possible_owners) == 1:
+                            d["owner_username"] = next(iter(possible_owners))
+                            with open(os.path.join(TEAMS_DIR, f), "w", encoding="utf-8") as owner_fp:
+                                json.dump(d, owner_fp, indent=2)
                     accs = d.get("accounts", [])
                     if accs:
                         d["uids"] = [str(a.get("uid")) for a in accs if a.get("uid")]
