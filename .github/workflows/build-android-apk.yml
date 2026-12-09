@@ -1,4 +1,4 @@
-name: Build DIABLO GLORY APK
+name: Build DIABLO GLORY APK # Rebuild for updated Railway URL
 
 on:
   workflow_dispatch:
