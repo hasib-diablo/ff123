@@ -18,7 +18,7 @@ import android.widget.Toast;
 
 public class MainActivity extends Activity {
     // Change this URL if your Railway domain is different.
-    private static final String APP_URL = "https://diablo-glory-v3.up.railway.app/";
+    private static final String APP_URL = "https://diabloxsifat-paidbot.up.railway.app/";
     private static final int FILE_CHOOSER_REQUEST = 4102;
     private WebView webView;
     private ValueCallback<Uri[]> fileCallback;
