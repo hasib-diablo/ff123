@@ -5,6 +5,9 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
@@ -33,6 +36,13 @@ public class MainActivity extends Activity {
     private static final String LOCAL_URL = "http://127.0.0.1:20000/";
     private static final int FILE_CHOOSER_REQUEST = 4102;
     private static final int NOTIFICATION_REQUEST = 4103;
+    public static final String ACTION_CLOSE_APP = "com.diabloglory.app.CLOSE_APP";
+    private final BroadcastReceiver closeReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            finishAndRemoveTask();
+            finish();
+        }
+    };
     private WebView webView;
     private TextView serverLabel;
     private Button serverButton;
@@ -69,7 +79,7 @@ public class MainActivity extends Activity {
         root.addView(toolbar, new LinearLayout.LayoutParams(-1, -2));
 
         serverLabel = new TextView(this);
-        serverLabel.setText("PHONE BACKEND  •  Starting local engine...");
+        serverLabel.setText("DEVICE ENGINE  •  Starting...");
         serverLabel.setTextColor(android.graphics.Color.LTGRAY);
         serverLabel.setTextSize(11);
         serverLabel.setPadding(14, 5, 14, 5);
@@ -105,7 +115,7 @@ public class MainActivity extends Activity {
                 super.onReceivedError(view, request, error);
                 if (request.isForMainFrame()) {
                     pageLoaded = false;
-                    serverLabel.setText("PHONE BACKEND  •  Connecting...");
+                    serverLabel.setText("DEVICE ENGINE  •  Connecting...");
                     handler.postDelayed(MainActivity.this::waitForServer, 1500);
                 }
             }
@@ -133,6 +143,9 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFICATION_REQUEST);
         }
+        IntentFilter closeFilter = new IntentFilter(ACTION_CLOSE_APP);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(closeReceiver, closeFilter, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(closeReceiver, closeFilter);
         startBackendService();
         waitForServer();
     }
@@ -158,7 +171,7 @@ public class MainActivity extends Activity {
                             if (webView != null && !pageLoaded) {
                                 pageLoaded = true;
                                 serverButton.setText("SERVER • ON");
-                                serverLabel.setText("PHONE BACKEND  •  http://127.0.0.1:20000");
+                                serverLabel.setText("DEVICE ENGINE  •  RUNNING");
                                 webView.loadUrl(LOCAL_URL);
                             }
                         });
@@ -189,14 +202,16 @@ public class MainActivity extends Activity {
                     startService(stop);
                     handler.postDelayed(this::startBackendService, 1200);
                     pageLoaded = false;
-                    serverLabel.setText("PHONE BACKEND  •  Restarting...");
+                    serverLabel.setText("DEVICE ENGINE  •  Restarting...");
                     handler.postDelayed(this::waitForServer, 1800);
                 } else {
                     Intent stop = new Intent(this, BackendService.class);
                     stop.setAction(BackendService.ACTION_STOP);
                     startService(stop);
                     serverButton.setText("SERVER • OFF");
-                    serverLabel.setText("PHONE BACKEND  •  Stopped");
+                    serverLabel.setText("DEVICE ENGINE  •  Stopped");
+                    finishAndRemoveTask();
+                    finish();
                 }
             })
             .setNegativeButton("Cancel", null)
@@ -223,6 +238,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        try { unregisterReceiver(closeReceiver); } catch (Exception ignored) { }
         if (webView != null) { webView.destroy(); webView = null; }
         super.onDestroy();
     }
