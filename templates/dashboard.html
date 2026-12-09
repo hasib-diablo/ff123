@@ -2652,7 +2652,7 @@ async function launchGroup(){
 }
 
 // Redeem
-async async function loadDropTask(){
+async function loadDropTask(){
     try{
         const r=await fetch("/api/user/task"); const d=await r.json();
         if(!d.ok)return;
@@ -2688,7 +2688,7 @@ async function getDropTask(){
     }catch(e){toast("Network error","error");btn.disabled=false;}
 }
 
-function redeemCoupon(){
+async function redeemCoupon(){
     const code = document.getElementById("coupon-input").value.trim().toUpperCase();
     const msg = document.getElementById("redeem-msg");
     msg.className = "msg";
