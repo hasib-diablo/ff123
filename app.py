@@ -3744,11 +3744,56 @@ def _reconcile_task_link_pool(links=None, coupons=None):
     return links
 
 
+def _recover_redeemed_task(users: dict, username: str) -> bool:
+    """Unlock a user's next task if their previously assigned coupon was already redeemed."""
+    user = users.get(username)
+    if not isinstance(user, dict):
+        return False
+    task = user.get("task_reward") or {}
+    if task.get("status") not in ("assigned", "coupon_ready"):
+        return False
+
+    coupons = load_coupons()
+    links = _load_task_links()
+    link_id = str(task.get("link_id") or "")
+    task_id = str(task.get("task_id") or "")
+    matched_code = ""
+    for item in links:
+        if not isinstance(item, dict):
+            continue
+        if link_id and str(item.get("id") or "") != link_id:
+            continue
+        if task_id and item.get("task_id") and str(item.get("task_id")) != task_id:
+            continue
+        code = str(item.get("coupon_code") or "").strip().upper()
+        coupon = coupons.get(code) or {}
+        if (code and coupon.get("used_by") == username
+                and coupon.get("assigned_to") == username):
+            matched_code = code
+            item["status"] = "redeemed"
+            item["redeemed_by"] = username
+            item["redeemed_at"] = coupon.get("used_at") or time.time()
+            break
+
+    if not matched_code:
+        return False
+    user["task_reward"] = {
+        "status": "ready",
+        "last_redeemed": coupons[matched_code].get("used_at") or time.time(),
+        "recovered": True
+    }
+    _save_task_links(links)
+    save_users(users)
+    return True
+
+
 async def api_user_task(request):
     s = _current_user(request)
     if not s:
         return aiohttp.web.json_response({"ok": False, "error": "Not logged in"}, status=401)
-    u = load_users().get(s["username"], {})
+    users = load_users()
+    _recover_redeemed_task(users, s["username"])
+    u = users.get(s["username"], {})
     task = u.get("task_reward") or {"status": "ready"}
     return aiohttp.web.json_response({"ok": True, "task": task})
 
@@ -3761,6 +3806,7 @@ async def api_user_task_get(request):
         u = users.get(s["username"])
         if not u:
             return aiohttp.web.json_response({"ok": False, "error": "User not found"}, status=404)
+        _recover_redeemed_task(users, s["username"])
         task = u.get("task_reward") or {"status": "ready"}
         if task.get("status") in ("assigned", "coupon_ready"):
             return aiohttp.web.json_response({"ok": True, "task": task, "reused": True})
