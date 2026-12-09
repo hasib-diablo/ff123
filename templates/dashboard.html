@@ -2708,7 +2708,8 @@ async function launchGroup(){
 // Redeem
 async function loadDropTask(){
     try{
-        const r=await fetch("/api/user/task"); const d=await r.json();
+        const r=await fetch("/api/user/task?ts="+Date.now(), {cache:"no-store", headers:{"Cache-Control":"no-cache"}});
+        const d=await r.json();
         if(!d.ok)return;
         const t=d.task||{status:"ready"};
         const status=document.getElementById("drop-task-status");
@@ -2752,7 +2753,7 @@ async function redeemCoupon(){
         const d = await r.json();
         if(d.ok){
             msg.className = "msg ok";
-            msg.innerText = "✅ +" + d.credits_added + " credits. Balance: " + d.new_balance;
+            msg.innerText = "✅ +" + d.credits_added + " credits. Balance: " + d.new_balance + (d.task_reset ? " · Previous task completed. You can get a new task now." : "");
             me.credits = d.new_balance;
             document.getElementById("credits-value").innerText = d.new_balance;
             document.getElementById("acc-credits").innerText = d.new_balance;
