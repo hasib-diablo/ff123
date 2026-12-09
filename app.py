@@ -2830,6 +2830,7 @@ async def api_redeem(request):
         return aiohttp.web.json_response({"ok": False, "error": "Not logged in"})
     body = await request.json()
     code = str(body.get("code", "")).strip().upper()
+    code = re.sub(r"^HTTPS?://", "", code, flags=re.IGNORECASE).strip().rstrip("/")
     coupons = load_coupons()
     if code not in coupons or coupons[code].get("used_by"):
         return aiohttp.web.json_response({"ok": False, "error": "Invalid or expired coupon"})
@@ -3845,6 +3846,47 @@ async def api_admin_create_coupon(request):
     return aiohttp.web.json_response({"ok": True, "code": codes[0], "codes": codes, "credits": credits, "count": len(codes)})
 
 
+async def api_admin_import_coupons(request):
+    s = _current_user(request)
+    if not s or not s.get("is_admin"):
+        return aiohttp.web.json_response({"ok": False, "error": "Unauthorized"})
+    try:
+        body = await request.json()
+        raw_text = str(body.get("codes", ""))
+        credits = max(1, min(100000, int(body.get("credits", 4))))
+    except (ValueError, TypeError):
+        return aiohttp.web.json_response({"ok": False, "error": "Invalid credits or input"})
+    lines = [x.strip() for x in raw_text.splitlines() if x.strip()]
+    if not lines:
+        return aiohttp.web.json_response({"ok": False, "error": "Paste at least one coupon code"})
+    if len(lines) > 2000:
+        return aiohttp.web.json_response({"ok": False, "error": "Maximum 2000 codes per import"})
+    coupons = load_coupons()
+    added, duplicates, invalid = [], [], []
+    now_t = time.time()
+    for raw in lines:
+        code = re.sub(r"^HTTPS?://", "", raw.strip(), flags=re.IGNORECASE).strip().rstrip("/").upper()
+        if not re.fullmatch(r"[A-Z0-9_-]{4,64}", code):
+            invalid.append(raw)
+            continue
+        if code in coupons:
+            duplicates.append(code)
+            continue
+        coupons[code] = {
+            "credits": credits, "created": now_t, "used_by": None,
+            "source": "admin_bulk", "status": "unused"
+        }
+        added.append(code)
+    if added:
+        save_coupons(coupons)
+    return aiohttp.web.json_response({
+        "ok": True, "added": len(added), "duplicates": len(duplicates),
+        "invalid": len(invalid), "codes": added,
+        "duplicate_codes": duplicates[:30], "invalid_codes": invalid[:30],
+        "credits": credits
+    })
+
+
 async def api_admin_coupons(request):
     s = _current_user(request)
     if not s or not s.get("is_admin"):
@@ -4177,6 +4219,7 @@ def create_web_app() -> aiohttp.web.Application:
     # Admin APIs
     app.router.add_post("/api/admin/login", api_admin_login)
     app.router.add_post("/api/admin/coupon/create", api_admin_create_coupon)
+    app.router.add_post("/api/admin/coupon/import", api_admin_import_coupons)
     app.router.add_post("/api/admin/coupon/delete", api_admin_coupon_delete)
     app.router.add_get("/api/admin/coupons", api_admin_coupons)
     app.router.add_get("/api/admin/users", api_admin_users)
