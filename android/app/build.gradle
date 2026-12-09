@@ -1,14 +1,44 @@
-plugins { id 'com.android.application' }
+plugins {
+    id 'com.android.application'
+    id 'com.chaquo.python'
+}
 
 android {
     namespace 'com.diabloglory.app'
-    compileSdk 35
+    compileSdk 34
 
     defaultConfig {
         applicationId 'com.diabloglory.app'
-        minSdk 23
-        targetSdk 35
-        versionCode 1
-        versionName '1.0.0'
+        minSdk 24
+        targetSdk 34
+        versionCode 2
+        versionName '2.0.0'
+        python {
+            version '3.9'
+            pip {
+                install 'aiohttp==3.8.1'
+                install 'httpx==0.27.2'
+                install 'requests==2.32.3'
+                install 'pycryptodome==3.20.0'
+                install 'protobuf==4.25.8'
+                install 'protobuf-decoder==0.2.0'
+                install 'colorama==0.4.6'
+                install 'google-play-scraper==1.2.4'
+                install 'urllib3==2.2.3'
+            }
+        }
+    }
+
+    sourceSets {
+        main {
+            python.srcDir '../../'
+            assets.srcDir '../../'
+        }
+    }
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging true
+        }
     }
 }
