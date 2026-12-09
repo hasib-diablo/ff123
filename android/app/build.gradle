@@ -19,7 +19,7 @@ android {
                 install 'aiohttp==3.8.1'
                 install 'httpx==0.27.2'
                 install 'requests==2.32.3'
-                install 'pycryptodome==3.20.0'
+                install 'pycryptodome==3.21.0'
                 install 'protobuf==4.25.8'
                 install 'protobuf-decoder==0.2.0'
                 install 'colorama==0.4.6'
