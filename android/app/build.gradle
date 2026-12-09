@@ -17,7 +17,10 @@ android {
         python {
             version '3.10'
             pip {
-                install 'aiohttp==3.10.10'
+                install 'frozenlist==1.2.0'
+                install 'multidict==5.1.0'
+                install 'yarl==1.4.2'
+                install 'aiohttp==3.9.1'
                 install 'httpx==0.27.2'
                 install 'requests==2.32.3'
                 install 'pycryptodome==3.21.0'
