@@ -58,6 +58,19 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.22;ba
 @media(max-width:720px){body{padding:16px}.shell{max-width:470px;min-height:0;grid-template-columns:1fr;border-radius:22px}.hero{min-height:235px;background:#050713}.hero:before{background-position:center 27%}.hero-content{left:24px;right:22px;bottom:22px}.eyebrow{font-size:8px;margin-bottom:8px}.hero h1{font-size:30px}.hero-copy{display:none}.hero-tag{margin-top:10px;padding:7px 10px;font-size:8px}.panel{padding:29px 25px 25px}.brand{margin-bottom:25px}.heading{font-size:25px}.tabs{margin:22px 0 18px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 </style>
+<link rel="manifest" href="/assets/manifest.webmanifest">
+<meta name="theme-color" content="#080611">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DIABLO GLORY">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="/assets/diablo-app-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/diablo-app-icon.svg">
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(err => console.warn("PWA service worker:", err)));
+}
+</script>
 </head>
 <body>
 <main class="shell">
