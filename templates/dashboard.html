@@ -1075,6 +1075,19 @@ html,body{
 @media(prefers-reduced-motion:reduce){.nav,.nav-btn.active,.guild-card,.squad-bot,.profile-row{animation:none!important}}
 </style>
 
+<link rel="manifest" href="/assets/manifest.webmanifest">
+<meta name="theme-color" content="#080611">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DIABLO GLORY">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="/assets/diablo-app-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/diablo-app-icon.svg">
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(err => console.warn("PWA service worker:", err)));
+}
+</script>
 </head>
 <body>
 
