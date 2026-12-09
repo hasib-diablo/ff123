@@ -395,7 +395,7 @@ body::before{background:radial-gradient(ellipse 70% 50% at 50% 0%,rgba(167,139,2
                     <div class="field"><label>Credits Each</label><input id="cp-credits" type="number" min="1" max="1000" value="4"></div>
                     <div class="field"><label>Quantity (1-20)</label><input id="cp-count" type="number" min="1" max="20" value="1"></div>
                 </div>
-                <button class="btn btn-violet" style="width:100%;justify-content:center" onclick="createCoupon()"><i class="fa-solid fa-plus"></i> Generate Coupon(s)</button>
+                <button class="btn btn-violet" style="width:100%;justify-content:center" onclick="createCoupon()"><i class="fa-solid fa-plus"></i> Generate + Auto Convert to AroLinks</button>
                 <div id="cp-msg" class="msg"></div>
             </div>
         </div>
@@ -773,20 +773,21 @@ async function createCoupon(){
     const count = Math.max(1, Math.min(20, parseInt((document.getElementById("cp-count")?.value) || "1", 10)));
     const msg = document.getElementById("cp-msg");
     msg.className = "msg";
+    msg.textContent = "Generating coupons and converting them through AroLinks…";
     if(!credits || credits < 1){ toast("Credits ≥ 1", "error"); return; }
     try{
         const r = await fetch("/api/admin/coupon/create", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({credits, count})});
         const d = await r.json();
         if(d.ok){
-            const list = d.codes || [d.code];
-            msg.className = "msg ok";
-            msg.innerHTML = list.length > 1
-                ? `✅ Generated <b>${list.length}</b> codes (${d.credits} cr) <button class="adm-sm gold" type="button" onclick="copyCode('${esc(list.join("\\n"))}')" style="margin-left:8px">Copy All</button>`
-                : "✅ <b>" + esc(d.code) + "</b> (" + d.credits + " credits)";
-            toast(`Created ${list.length} coupon(s)`, "success");
-            loadCoupons(); loadStats();
+            const items = d.generated || [];
+            msg.className = d.failed ? "msg err" : "msg ok";
+            msg.innerHTML = "<b>✅ " + items.length + " coupon(s) generated and automatically converted.</b>" +
+                items.map(x => '<div style="margin-top:7px;overflow-wrap:anywhere"><b>'+esc(x.code)+'</b> · '+esc(x.short_url)+' <button class="adm-sm gold" type="button" onclick="copyCode(\''+esc(x.code)+'\')">Copy code</button></div>').join("") +
+                (d.failed ? "<div style='margin-top:8px'>Failed: "+d.failed+". "+(d.failures||[]).map(x=>esc(x.error||x.code||"Error")).join("; ")+"</div>" : "");
+            toast("Created " + items.length + " AroLinks coupon(s)", items.length ? "success" : "error");
+            loadCoupons(); loadStats(); loadAroLinkss();
         } else { msg.className = "msg err"; msg.innerText = "❌ " + (d.error||"Failed"); }
-    }catch(e){ toast("Network error", "error"); }
+    }catch(e){ msg.className = "msg err"; msg.innerText = "Network error"; }
 }
 
 async function addCredits(){
