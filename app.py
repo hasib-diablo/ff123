@@ -3679,31 +3679,89 @@ async def api_admin_task_links_add(request):
     s = _current_user(request)
     if not s or not s.get("is_admin"):
         return aiohttp.web.json_response({"ok": False, "error": "Unauthorized"}, status=401)
-    body = await request.json()
+
+    api_token = os.environ.get("DROPLINK_API_TOKEN", "").strip()
+    if not api_token:
+        return aiohttp.web.json_response({
+            "ok": False,
+            "error": "DROPLINK_API_TOKEN is not configured in hosting Environment Variables."
+        }, status=503)
+
+    try:
+        body = await request.json()
+    except Exception:
+        return aiohttp.web.json_response({"ok": False, "error": "Invalid JSON request"}, status=400)
+
     raw = body.get("urls", body.get("text", ""))
     values = raw if isinstance(raw, list) else str(raw).splitlines()
-    cleaned = []
+    destinations = []
     for value in values:
         url = str(value).strip()
         if not url:
             continue
         if not re.match(r"^https?://", url, re.I):
-            return aiohttp.web.json_response({"ok": False, "error": "Every link must start with http:// or https://"})
-        cleaned.append(url)
-    if not cleaned:
-        return aiohttp.web.json_response({"ok": False, "error": "Paste at least one DropLink URL"})
+            return aiohttp.web.json_response({"ok": False, "error": "Every destination URL must start with http:// or https://"})
+        destinations.append(url)
+
+    if not destinations:
+        return aiohttp.web.json_response({"ok": False, "error": "Paste at least one destination URL"})
+
+    added = 0
+    failures = []
+    timeout = aiohttp.ClientTimeout(total=25)
     async with _task_pool_lock:
         links = _load_task_links()
-        known = {x.get("url") for x in links}
-        added = 0
-        for url in cleaned:
-            if url in known:
-                continue
-            links.append({"id": secrets.token_hex(8), "url": url, "status": "available", "created_at": time.time()})
-            known.add(url)
-            added += 1
-        _save_task_links(links)
-    return aiohttp.web.json_response({"ok": True, "added": added, "total": len(links)})
+        known_destinations = {x.get("destination_url") for x in links if x.get("destination_url")}
+        known_short_urls = {x.get("url") for x in links}
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            for destination in destinations:
+                if destination in known_destinations:
+                    continue
+                try:
+                    async with session.get(
+                        "https://droplink.co/api",
+                        params={"api": api_token, "url": destination},
+                        allow_redirects=True
+                    ) as response:
+                        if response.status != 200:
+                            failures.append({"url": destination, "error": f"DropLink returned HTTP {response.status}"})
+                            continue
+                        result = await response.json(content_type=None)
+                    if not isinstance(result, dict) or result.get("status") != "success":
+                        message = result.get("message", "DropLink could not shorten this URL") if isinstance(result, dict) else "Invalid DropLink API response"
+                        failures.append({"url": destination, "error": str(message)[:240]})
+                        continue
+                    short_url = str(result.get("shortenedUrl") or "").strip()
+                    if not re.match(r"^https://droplink\\.co/", short_url, re.I):
+                        failures.append({"url": destination, "error": "DropLink returned an invalid shortened URL"})
+                        continue
+                    if short_url in known_short_urls:
+                        continue
+                    links.append({
+                        "id": secrets.token_hex(8),
+                        "url": short_url,
+                        "destination_url": destination,
+                        "provider": "droplink",
+                        "status": "available",
+                        "created_at": time.time()
+                    })
+                    known_destinations.add(destination)
+                    known_short_urls.add(short_url)
+                    added += 1
+                except asyncio.TimeoutError:
+                    failures.append({"url": destination, "error": "DropLink API request timed out"})
+                except Exception as exc:
+                    failures.append({"url": destination, "error": f"DropLink API error: {str(exc)[:180]}"})
+
+        if added:
+            _save_task_links(links)
+
+    return aiohttp.web.json_response({
+        "ok": added > 0 or not failures,
+        "added": added,
+        "total": len(links),
+        "failed": failures
+    })
 
 async def api_admin_task_links_delete(request):
     s = _current_user(request)
