@@ -92,7 +92,7 @@ public class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                view.evaluateJavascript("(function(){var s=document.getElementById('diablo-apk-scroll-fix');if(!s){s=document.createElement('style');s.id='diablo-apk-scroll-fix';document.head.appendChild(s);}s.textContent='html{overflow-y:auto!important;overscroll-behavior-y:auto!important;}body{overflow-y:auto!important;min-height:100vh!important;height:auto!important;-webkit-overflow-scrolling:touch!important;}';})();", null);
+                view.evaluateJavascript("(function(){var s=document.getElementById('diablo-apk-scroll-fix');if(!s){s=document.createElement('style');s.id='diablo-apk-scroll-fix';document.head.appendChild(s);}s.textContent='html,body{height:auto!important;min-height:100%!important;overflow-x:hidden!important;overflow-y:scroll!important;overscroll-behavior-y:contain!important;}body{position:relative!important;min-height:100vh!important;padding-bottom:max(90px,env(safe-area-inset-bottom))!important;-webkit-overflow-scrolling:touch!important;touch-action:pan-y!important;}#app,.app,.shell,.main,.main-content,.content,.page,.dashboard,.dashboard-content,.container{height:auto!important;min-height:0!important;max-height:none!important;overflow-y:visible!important;}';document.documentElement.style.overflowY='scroll';document.body.style.overflowY='scroll';document.body.style.webkitOverflowScrolling='touch';})();", null);
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
