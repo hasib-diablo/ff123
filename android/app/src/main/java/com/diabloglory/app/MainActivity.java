@@ -102,7 +102,7 @@ public class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                view.evaluateJavascript("(function(){var s=document.getElementById('diablo-apk-scroll-fix');if(!s){s=document.createElement('style');s.id='diablo-apk-scroll-fix';document.head.appendChild(s);}s.textContent='html,body{height:auto!important;min-height:100%!important;overflow-x:hidden!important;overflow-y:scroll!important;overscroll-behavior-y:contain!important;}body{position:relative!important;min-height:100vh!important;padding-bottom:max(90px,env(safe-area-inset-bottom))!important;-webkit-overflow-scrolling:touch!important;touch-action:pan-y!important;}#app,.app,.shell,.main,.main-content,.content,.page,.dashboard,.dashboard-content,.container{height:auto!important;min-height:0!important;max-height:none!important;overflow-y:visible!important;}';document.documentElement.style.overflowY='scroll';document.body.style.overflowY='scroll';document.body.style.webkitOverflowScrolling='touch';})();", null);
+                view.evaluateJavascript("(function(){var s=document.getElementById('diablo-apk-scroll-fix');if(!s){s=document.createElement('style');s.id='diablo-apk-scroll-fix';document.head.appendChild(s);}s.textContent='html{height:auto!important;min-height:100%!important;overflow-x:hidden!important;overflow-y:auto!important;}body{display:block!important;position:relative!important;height:auto!important;min-height:100vh!important;max-height:none!important;overflow-x:hidden!important;overflow-y:auto!important;padding-bottom:110px!important;-webkit-overflow-scrolling:touch!important;touch-action:pan-y!important;}body *{touch-action:pan-y pinch-zoom;}#app,.app,.shell,.main,.main-content,.content,.page,.dashboard,.dashboard-content,.container,.tab-page,.tab-content,.tab-container{height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;}';document.documentElement.style.height='auto';document.documentElement.style.overflowY='auto';document.body.style.height='auto';document.body.style.overflowY='auto';document.body.style.webkitOverflowScrolling='touch';})();", null);
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
@@ -140,14 +140,43 @@ public class MainActivity extends Activity {
         root.addView(webView, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
 
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFICATION_REQUEST);
-        }
         IntentFilter closeFilter = new IntentFilter(ACTION_CLOSE_APP);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(closeReceiver, closeFilter, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(closeReceiver, closeFilter);
-        startBackendService();
-        waitForServer();
+
+        // Ask for notification permission BEFORE starting the foreground service.
+        // On Android 13+, starting first can leave the ongoing notification hidden
+        // when the permission dialog is still unresolved.
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFICATION_REQUEST);
+        } else {
+            startBackendService();
+            waitForServer();
+        }
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == NOTIFICATION_REQUEST) {
+            // The backend may still run if permission is denied, but Android hides
+            // foreground-service notifications from the notification drawer.
+            startBackendService();
+            waitForServer();
+            if (Build.VERSION.SDK_INT >= 33 &&
+                (grantResults.length == 0 || grantResults[0] != PackageManager.PERMISSION_GRANTED)) {
+                new AlertDialog.Builder(this)
+                    .setTitle("Enable notifications")
+                    .setMessage("Allow notifications for DIABLO GLORY so the running backend status and STOP control appear in your notification shade.")
+                    .setPositiveButton("App settings", (d, w) -> {
+                        Intent settings = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:" + getPackageName()));
+                        startActivity(settings);
+                    })
+                    .setNegativeButton("Later", null)
+                    .show();
+            }
+        }
     }
 
     private void startBackendService() {
