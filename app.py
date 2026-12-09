@@ -3993,7 +3993,7 @@ async def api_admin_create_coupon(request):
                         failures.append({"code": code, "error": str(reason)[:180]})
                         continue
                     short_url = str(result.get("shortenedUrl") or "").strip()
-                    if not re.match(r"^https://arolinks\\.com/", short_url, re.I):
+                    if not re.match(r"^https://arolinks\.com/", short_url, re.I):
                         failures.append({"code": code, "error": "AroLinks returned an invalid short URL"})
                         continue
                     coupons[code] = {
