@@ -282,6 +282,36 @@ button.adm-sm.danger{background:rgba(248,113,113,.1)!important;border-color:rgba
   .eng-grid{grid-template-columns:1fr}
   *{transition-duration:.1s!important}
 }
+
+/* DIABLO PREMIUM ADMIN v2 */
+
+/* DIABLO PREMIUM ADMIN — refined glass / graphite finish */
+:root{--bg:#090c12;--card:#111925;--line:rgba(190,207,229,.13);--line2:rgba(190,207,229,.22);--gold:#e8c77a;--gold2:#a78bfa;--violet:#a78bfa;--pink:#e8c77a;--green:#6ee7b7;--red:#fb7185;--text:#f4f7fb;--dim:#a4b0c0;--muted:#77869a}
+html,body{background:radial-gradient(ellipse at 8% -10%,rgba(167,139,250,.16),transparent 42%),radial-gradient(ellipse at 95% 8%,rgba(232,199,122,.10),transparent 34%),linear-gradient(145deg,#080b11,#0d1420 55%,#090d15);color:var(--text)}
+body::before{background:radial-gradient(ellipse 70% 50% at 50% 0%,rgba(167,139,250,.12),transparent 60%),radial-gradient(ellipse 60% 50% at 100% 100%,rgba(232,199,122,.07),transparent 60%)}
+.shell{max-width:1320px;padding-top:30px}
+.topbar,.stat-box,.card,.login-card{background:linear-gradient(145deg,rgba(24,34,49,.88),rgba(12,18,28,.94));border:1px solid var(--line);box-shadow:0 18px 55px rgba(0,0,0,.24);backdrop-filter:blur(18px)}
+.topbar{border-radius:18px;padding:17px 20px}
+.stat-box{border-radius:16px;padding:17px;transition:transform .22s,border-color .22s,box-shadow .22s}
+.stat-box:hover{transform:translateY(-3px);border-color:rgba(232,199,122,.35);box-shadow:0 14px 35px rgba(0,0,0,.28)}
+.stat-box .val{color:var(--gold);text-shadow:0 0 20px rgba(232,199,122,.12)}
+.card{border-radius:18px;transition:border-color .2s,transform .2s}
+.card:hover{border-color:rgba(167,139,250,.26)}
+.card-head{padding:18px 20px;background:linear-gradient(90deg,rgba(167,139,250,.055),transparent)}
+.card-ic,.tb-ic,.lg-ic{box-shadow:0 0 26px rgba(167,139,250,.2)}
+.btn,.copy,.adm-sm{transition:all .2s ease}
+.btn{border-radius:11px;background:rgba(255,255,255,.035);border-color:var(--line2)}
+.btn:hover,.copy:hover,.adm-sm:hover{transform:translateY(-2px);border-color:rgba(232,199,122,.5);box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.btn-gold,.btn-violet{color:#10131a;background:linear-gradient(110deg,#e8c77a,#c5a8ff);box-shadow:0 9px 26px rgba(167,139,250,.18)}
+.field input,.field textarea,.lg-field input{background:rgba(5,9,15,.72);border-color:var(--line2);border-radius:12px}
+.field input:focus,.field textarea:focus,.lg-field input:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(232,199,122,.10)}
+.row{background:rgba(5,10,17,.48);border-color:var(--line);border-radius:13px;transition:border-color .2s,background .2s}
+.row:hover{background:rgba(167,139,250,.055);border-color:rgba(167,139,250,.28)}
+.row-code,.user-cred{color:var(--gold)}
+.toast{backdrop-filter:blur(16px);box-shadow:0 14px 35px rgba(0,0,0,.35)}
+.login-card{border-radius:22px;padding:36px 30px}
+@media(max-width:700px){.shell{padding:14px 12px 40px}.topbar{padding:13px}.card-body{padding:14px}}
+
 </style>
 </head>
 <body>
