@@ -33,16 +33,31 @@ android {
         }
     }
 
-    sourceSets {
-        main {
-            python.srcDir '../../'
-            assets.srcDir '../../'
-        }
-    }
 
     packaging {
         jniLibs {
             useLegacyPackaging true
         }
     }
+}
+
+def syncBackendPython = tasks.register("syncBackendPython", Copy) {
+    from(file("$projectDir/../../")) {
+        include "*.py"
+    }
+    into(file("$projectDir/src/main/python"))
+}
+
+def syncBackendAssets = tasks.register("syncBackendAssets", Copy) {
+    from(file("$projectDir/../../")) {
+        include "templates/**"
+        include "assets/**"
+    }
+    into(file("$projectDir/src/main/assets"))
+}
+
+tasks.matching {
+    it.name in ["generateDebugPythonRequirements", "mergeDebugPythonSources", "mergeDebugAssets"]
+}.configureEach {
+    dependsOn(syncBackendPython, syncBackendAssets)
 }
