@@ -554,7 +554,12 @@ def _make_session_token() -> str:
 
 
 def _current_user(request):
-    token = request.cookies.get("session")
+    # Admin API calls use an isolated cookie so opening the admin panel
+    # never replaces or upgrades the user's normal login session.
+    if request.path.startswith("/api/admin/"):
+        token = request.cookies.get("admin_session")
+    else:
+        token = request.cookies.get("session")
     if not token or token not in _sessions:
         return None
     return _sessions[token]
@@ -3832,10 +3837,27 @@ async def api_admin_login(request):
         token = _make_session_token()
         _sessions[token] = {"username": "__admin__", "is_admin": True, "created": time.time()}
         resp = aiohttp.web.json_response({"ok": True})
-        resp.set_cookie("session", token, max_age=86400, httponly=True, samesite="Lax")
+        resp.set_cookie("admin_session", token, max_age=86400, httponly=True,
+                        secure=request.secure, samesite="Lax", path="/api/admin")
         return resp
     except Exception as e:
         return aiohttp.web.json_response({"ok": False, "error": str(e)})
+
+
+async def api_admin_me(request):
+    s = _current_user(request)
+    if not s or not s.get("is_admin"):
+        return aiohttp.web.json_response({"ok": False, "error": "Admin not authenticated"}, status=401)
+    return aiohttp.web.json_response({"ok": True, "is_admin": True})
+
+
+async def api_admin_logout(request):
+    token = request.cookies.get("admin_session")
+    if token:
+        _sessions.pop(token, None)
+    resp = aiohttp.web.json_response({"ok": True})
+    resp.del_cookie("admin_session", path="/api/admin")
+    return resp
 
 
 async def api_admin_create_coupon(request):
@@ -4290,6 +4312,8 @@ def create_web_app() -> aiohttp.web.Application:
 
     # Admin APIs
     app.router.add_post("/api/admin/login", api_admin_login)
+    app.router.add_get("/api/admin/me", api_admin_me)
+    app.router.add_post("/api/admin/logout", api_admin_logout)
     app.router.add_post("/api/admin/coupon/create", api_admin_create_coupon)
     app.router.add_post("/api/admin/coupon/import", api_admin_import_coupons)
     app.router.add_post("/api/admin/coupon/delete", api_admin_coupon_delete)
