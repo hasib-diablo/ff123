@@ -687,6 +687,51 @@ button.dtl-btn.accent{background:rgba(226,192,109,.12)!important;border-color:rg
   .guild-card,.card,.clan-hero,.clan-map-wrap,.glory-chart-card{contain:layout style}
   *{transition-duration:.1s!important}
 }
+
+/* DIABLO GLORY — premium midnight dashboard refresh */
+:root{
+ --bg:#080910;--card:#111421;--line:rgba(155,139,255,.18);--line2:rgba(155,139,255,.30);
+ --gold:#b8a2ff;--gold2:#e3d9ff;--green:#65e6bd;--green2:#32c99b;
+ --red:#ff718d;--text:#f5f3ff;--dim:#b7b2ca;--muted:#858099;
+}
+html,body{background:radial-gradient(ellipse at 8% -8%,rgba(116,83,255,.23),transparent 38%),radial-gradient(ellipse at 100% 12%,rgba(38,190,173,.10),transparent 32%),linear-gradient(145deg,#080910,#0d1020 55%,#080910)!important;color:var(--text)}
+.topbar{background:rgba(8,9,16,.86)!important;border-bottom:1px solid var(--line)!important;box-shadow:0 12px 40px rgba(0,0,0,.32)}
+.tb-logo,.tb-avatar,.gc-avatar:not(:has(img)),.squad-bot-ic{background:linear-gradient(135deg,#7657f6,#c2aaff)!important;color:#100d20!important;box-shadow:0 0 26px rgba(142,111,255,.32)}
+.tb-brand span,.gc-name{color:var(--gold2)!important}
+.tb-pill,.avatar-menu,.field input,.field select,.cost-line,.gh-r .ref,.tx-row,.squad-bot{background:rgba(17,20,33,.88)!important;border-color:var(--line2)!important;color:var(--text)!important}
+.card,.guild-card,.buy-banner,.notice-modal,.modal{background:linear-gradient(145deg,rgba(23,25,43,.96),rgba(12,14,25,.96))!important;border:1px solid var(--line)!important;box-shadow:0 18px 48px rgba(0,0,0,.34),inset 0 1px rgba(255,255,255,.035)!important;backdrop-filter:blur(18px)}
+.card{border-radius:20px;transition:transform .22s,border-color .22s,box-shadow .22s}
+.card:hover,.guild-card:hover{border-color:rgba(184,162,255,.42)!important;box-shadow:0 22px 55px rgba(0,0,0,.4),0 0 25px rgba(126,93,255,.10)!important}
+.card-ic,.bb-ic{background:rgba(153,123,255,.15)!important;color:#c8b6ff!important}
+.card-title,.bb-title,.gc-name,.modal-head h3{color:#f6f1ff}
+.field input,.field select{border-radius:12px!important;background:#0b0d18!important}
+.field input:focus,.field select:focus{border-color:#9b83ff!important;box-shadow:0 0 0 3px rgba(155,131,255,.14)}
+.cost-line,.gh-r .ref{background:#0b0d18!important}
+.buy-banner,.notice{background:linear-gradient(110deg,rgba(88,65,160,.22),rgba(22,29,48,.92))!important;border-color:rgba(184,162,255,.24)!important;color:#d8d1ec}
+.launch-btn,.btn-restart,.notice-btn{background:linear-gradient(110deg,#7657f6,#a98cff 58%,#d7c9ff)!important;color:#100d20!important;box-shadow:0 10px 28px rgba(118,87,246,.24)!important}
+.launch-btn:hover:not(:disabled),.btn-restart:hover{box-shadow:0 14px 34px rgba(118,87,246,.38)!important}
+.btn-stop,.btn-squad{background:#111426!important;border-color:rgba(155,139,255,.28)!important;color:#c9baff!important}
+.btn-details{background:#ded7ff!important;color:#171226!important}
+.btn-delete{background:linear-gradient(110deg,#b92d50,#e14e70)!important}
+.gc-stats{border-color:rgba(155,139,255,.20)!important}
+.gc-stat .v.gold,.tx-amt.out{color:#c6b2ff!important}
+.gc-running{background:rgba(54,211,157,.10)!important;border-color:rgba(54,211,157,.28)!important;color:#65e6bd!important}
+.nav{background:rgba(8,9,16,.96)!important;border-top:1px solid rgba(155,139,255,.22)!important;box-shadow:0 -12px 40px rgba(0,0,0,.42)!important}
+.nav-btn{color:#89849f!important}.nav-btn.active{color:#c9b8ff!important;background:rgba(153,123,255,.13)!important;text-shadow:0 0 14px rgba(153,123,255,.28)}
+.nav-btn.active i{filter:drop-shadow(0 0 8px rgba(153,123,255,.45))}
+.modal-bg,.notice-modal-bg{background:rgba(3,4,10,.82)!important}
+.modal,.notice-modal{border-radius:20px!important;border-color:var(--line2)!important}
+.modal-close,.notice-x{background:#171a2a!important;border-color:var(--line2)!important;color:#bdb4da!important}
+.notice-title,.notice-modal .notice-title{color:#f5f1ff!important}
+.notice-msg{color:#bcb6d0!important}
+.notice-btn{border:0!important}
+.msg.ok{color:#65e6bd}.msg.err{color:#ff8298}
+.toast{background:#111421!important;backdrop-filter:blur(12px)}
+.empty-groups .box{background:#14172a!important;border-color:var(--line2)!important;color:#a997e9!important}
+.empty-groups .t1{color:#d7d1e8!important}.empty-groups .t2{color:#8c87a2!important}
+@media(min-width:900px){.shell{max-width:760px;padding:24px}.card{padding:21px}.topbar{padding:14px 24px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
 </style>
 
 <style id="diablo-2026-redesign">
