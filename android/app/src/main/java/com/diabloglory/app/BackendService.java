@@ -50,6 +50,7 @@ public class BackendService extends Service {
         String action = intent == null ? ACTION_START : intent.getAction();
         if (ACTION_STOP.equals(action)) {
             stopRequested = true;
+            sendBroadcast(new Intent(MainActivity.ACTION_CLOSE_APP));
             signalPythonStop();
             if (!backendStarted) finishService();
             return START_NOT_STICKY;
