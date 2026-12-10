@@ -4093,7 +4093,7 @@ def _parse_vplink_response(raw_text: str) -> Tuple[str, str]:
             payload.get("shortenedUrl") or payload.get("short_url")
             or payload.get("shortUrl") or payload.get("url") or ""
         ).strip()
-    match = re.search(r"https?://vplink\\.in/[A-Za-z0-9_-]+", raw, re.I)
+    match = re.search(r"https?://vplink\.in/[A-Za-z0-9_-]+", raw, re.I)
     if not match:
         return "", "Unrecognized VPlink response: " + raw[:160]
     short_url = match.group(0).rstrip(".,;)")
