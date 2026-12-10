@@ -3973,6 +3973,42 @@ async def api_admin_task_links_add(request):
     return aiohttp.web.json_response({"ok": added > 0 or not failures, "added": added,
                                       "total": len(links), "failed": failures})
 
+
+async def api_admin_clear_old_tasks(request):
+    s = _current_user(request)
+    if not s or not s.get("is_admin"):
+        return aiohttp.web.json_response({"ok": False, "error": "Unauthorized"}, status=401)
+    async with _task_pool_lock:
+        users = load_users()
+        reset_count = 0
+        now = time.time()
+        for user in users.values():
+            task = user.get("task_reward") or {}
+            if task and task.get("status") not in ("ready", "none", None):
+                user["task_reward"] = {"status": "ready", "cleared_at": now}
+                reset_count += 1
+        coupons = load_coupons()
+        released_count = 0
+        for coupon in coupons.values():
+            if not isinstance(coupon, dict) or coupon.get("used_by"):
+                continue
+            if coupon.get("assigned_to") or coupon.get("task_id"):
+                coupon.pop("assigned_to", None)
+                coupon.pop("task_id", None)
+                coupon.pop("completed_at", None)
+                coupon["status"] = "unused"
+                released_count += 1
+        save_users(users)
+        save_coupons(coupons)
+        _save_task_links([])
+    return aiohttp.web.json_response({
+        "ok": True,
+        "message": "Old task pool and pending assignments cleared. User credits and redeemed coupons were preserved.",
+        "users_reset": reset_count,
+        "pending_coupons_released": released_count,
+        "task_links_removed": True
+    })
+
 async def api_admin_task_links_delete(request):
     s = _current_user(request)
     if not s or not s.get("is_admin"):
@@ -4185,16 +4221,18 @@ def _normalize_coupon_code(value: Any) -> str:
     raw = str(value or "").strip()
     if not raw:
         return ""
-    # Full URL form is deliberately strict: the .com suffix is required.
-    if re.match(r"^https?://", raw, re.I):
-        match = re.fullmatch(r"https?://([A-Z0-9_-]{4,64})\.com/?", raw, re.I)
-        if not match:
-            return ""
-        return match.group(1).upper()
-    # Bare code only. Do not silently accept URL-like strings without .com.
-    if "://" in raw or "/" in raw or "." in raw:
+    # Accept URL or bare domain, with optional scheme and trailing slash.
+    candidate = raw
+    if re.match(r"^https?://", candidate, re.I):
+        candidate = re.sub(r"^https?://", "", candidate, flags=re.I)
+    candidate = candidate.strip().rstrip("/")
+    domain_match = re.fullmatch(r"([A-Z0-9_-]{4,64})\.com", candidate, re.I)
+    if domain_match:
+        return domain_match.group(1).upper()
+    # Bare coupon code (without URL/domain suffix).
+    if "://" in candidate or "/" in candidate or "." in candidate:
         return ""
-    code = raw.upper()
+    code = candidate.upper()
     return code if re.fullmatch(r"[A-Z0-9_-]{4,64}", code) else ""
 
 
@@ -4611,6 +4649,7 @@ def create_web_app() -> aiohttp.web.Application:
     app.router.add_get("/api/admin/task-links", api_admin_task_links)
     app.router.add_post("/api/admin/task-links/add", api_admin_task_links_add)
     app.router.add_post("/api/admin/task-links/delete", api_admin_task_links_delete)
+app.router.add_post("/api/admin/tasks/clear-old", api_admin_clear_old_tasks)
     app.router.add_post("/api/admin/task-links/approve", api_admin_task_approve)
     app.router.add_post("/api/user/start_guild", api_start_guild)
     app.router.add_post("/api/user/change_password", api_change_password)
