@@ -4649,7 +4649,7 @@ def create_web_app() -> aiohttp.web.Application:
     app.router.add_get("/api/admin/task-links", api_admin_task_links)
     app.router.add_post("/api/admin/task-links/add", api_admin_task_links_add)
     app.router.add_post("/api/admin/task-links/delete", api_admin_task_links_delete)
-app.router.add_post("/api/admin/tasks/clear-old", api_admin_clear_old_tasks)
+    app.router.add_post("/api/admin/tasks/clear-old", api_admin_clear_old_tasks)
     app.router.add_post("/api/admin/task-links/approve", api_admin_task_approve)
     app.router.add_post("/api/user/start_guild", api_start_guild)
     app.router.add_post("/api/user/change_password", api_change_password)
