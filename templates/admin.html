@@ -786,8 +786,17 @@ async function createCoupon(){
                 (d.failed ? "<div style='margin-top:8px'>Failed: "+d.failed+". "+(d.failures||[]).map(x=>esc(x.error||x.code||"Error")).join("; ")+"</div>" : "");
             toast("Created " + items.length + " VPlink coupon(s)", items.length ? "success" : "error");
             loadCoupons(); loadStats(); loadVPlinks();
-        } else { msg.className = "msg err"; msg.innerText = "❌ " + (d.error||"Failed"); }
-    }catch(e){ msg.className = "msg err"; msg.innerText = "Network error"; }
+        } else {
+            msg.className = "msg err";
+            const details = (d.failures || []).map(x => {
+                const code = x.code ? x.code + ": " : "";
+                return code + (x.error || x.message || "Unknown VPlink error");
+            });
+            msg.innerHTML = "❌ " + esc(d.error || d.message || "Coupon generation failed.") +
+                (details.length ? "<div style='margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere'>" + details.map(esc).join("<br>") + "</div>" : "");
+            toast(details.length ? details[0] : (d.error || "Coupon generation failed"), "error");
+        }
+    }catch(e){ msg.className = "msg err"; msg.innerText = "Network error: " + (e.message || String(e)); }
 }
 
 async function addCredits(){
