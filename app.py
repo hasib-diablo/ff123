@@ -2869,8 +2869,20 @@ async def api_redeem(request):
         body = await request.json()
     except Exception:
         return aiohttp.web.json_response({"ok": False, "error": "Invalid request"})
-    code = _normalize_coupon_code(body.get("code", ""))
+    submitted_value = str(body.get("code", "") or "").strip()
+    code = _normalize_coupon_code(submitted_value)
     coupons = load_coupons()
+
+    # Also match the saved destination URL itself, e.g.
+    # https://DIABLO-XXXXXXXX.com/ (with or without trailing slash).
+    if code not in coupons and submitted_value:
+        submitted_url = submitted_value.rstrip("/").lower()
+        for saved_code, saved_coupon in coupons.items():
+            saved_destination = str((saved_coupon or {}).get("destination_url") or "").strip().rstrip("/").lower()
+            if saved_destination and submitted_url == saved_destination:
+                code = str(saved_code).upper()
+                break
+
     if code not in coupons or coupons[code].get("used_by"):
         return aiohttp.web.json_response({"ok": False, "error": "Invalid or expired coupon"})
 
