@@ -4078,7 +4078,7 @@ async def api_admin_logout(request):
 
 
 def _parse_vplink_response(raw_text: str) -> Tuple[str, str]:
-    """Accept VPlink plain-text URLs and JSON responses."""
+    """Accept a raw VPlink short URL or the provider's JSON response."""
     raw = str(raw_text or "").strip().strip('"').strip("'")
     if not raw:
         return "", "VPlink returned an empty response"
@@ -4087,18 +4087,45 @@ def _parse_vplink_response(raw_text: str) -> Tuple[str, str]:
     except (ValueError, TypeError):
         payload = None
     if isinstance(payload, dict):
-        if str(payload.get("status", "")).lower() not in ("", "success", "ok"):
+        status = str(payload.get("status", "")).strip().lower()
+        if status not in ("", "success", "ok", "true", "1"):
             return "", str(payload.get("message") or payload.get("error") or "VPlink API reported failure")[:200]
         raw = str(
             payload.get("shortenedUrl") or payload.get("short_url")
-            or payload.get("shortUrl") or payload.get("url") or ""
-        ).strip()
-    match = re.search(r"https?://vplink\.in/[A-Za-z0-9_-]+", raw, re.I)
+            or payload.get("shortUrl") or payload.get("shortened_url")
+            or payload.get("url") or ""
+        ).strip().strip('"').strip("'")
+    match = re.search(r"https?://vplink\\.in/[A-Za-z0-9_-]+", raw, re.I)
     if not match:
-        return "", "Unrecognized VPlink response: " + raw[:160]
+        return "", "VPlink did not return a short URL. Response: " + raw[:160]
     short_url = match.group(0).rstrip(".,;)")
+    if short_url.lower().rstrip("/").endswith("/st"):
+        return "", "VPlink returned its API endpoint instead of a short link"
     return short_url, ""
 
+
+async def _vplink_shorten(session: aiohttp.ClientSession, destination: str, api_token: str) -> Tuple[str, str]:
+    """Call VPlink consistently, supporting raw text, JSON and redirect responses."""
+    try:
+        async with session.get(
+            "https://vplink.in/st",
+            params={"api": api_token, "url": destination},
+            allow_redirects=False
+        ) as response:
+            body = (await response.text()).strip()
+            if 300 <= response.status < 400:
+                location = str(response.headers.get("Location") or "").strip()
+                short_url, error = _parse_vplink_response(location or body)
+                if not error:
+                    return short_url, ""
+                return "", f"VPlink redirected (HTTP {response.status}) but gave no valid short URL. {error}"
+            if response.status != 200:
+                return "", f"VPlink returned HTTP {response.status}: {body[:180]}"
+            return _parse_vplink_response(body)
+    except asyncio.TimeoutError:
+        return "", "VPlink API request timed out"
+    except Exception as exc:
+        return "", f"VPlink API error: {str(exc)[:180]}"
 
 async def api_admin_create_coupon(request):
     s = _current_user(request)
@@ -4135,13 +4162,7 @@ async def api_admin_create_coupon(request):
                     continue
                 destination = "https://" + code + ".com"
                 try:
-                    async with session.get("https://vplink.in/st", params={"api": api_token, "url": destination}, allow_redirects=False) as response:
-                        if response.status != 200:
-                            body_text = (await response.text()).strip()
-                            failures.append({"code": code, "error": f"VPlink returned HTTP {response.status}: {body_text[:120]}"})
-                            continue
-                        raw_response = await response.text()
-                    short_url, parse_error = _parse_vplink_response(raw_response)
+                    short_url, parse_error = await _vplink_shorten(session, destination, api_token)
                     if parse_error:
                         failures.append({"code": code, "error": parse_error})
                         continue
@@ -4236,22 +4257,12 @@ async def api_admin_import_coupons(request):
                     duplicates.append(code)
                     continue
 
-                destination = "https://" + code
+                destination = "https://" + code + ".com"
                 if destination in known_destinations:
                     duplicates.append(code)
                     continue
                 try:
-                    async with session.get(
-                        "https://vplink.in/st",
-                        params={"api": api_token, "url": destination},
-                        allow_redirects=False
-                    ) as response:
-                        if response.status != 200:
-                            body_text = (await response.text()).strip()
-                            failures.append({"code": code, "error": f"VPlink returned HTTP {response.status}: {body_text[:120]}"})
-                            continue
-                        raw_response = await response.text()
-                    short_url, parse_error = _parse_vplink_response(raw_response)
+                    short_url, parse_error = await _vplink_shorten(session, destination, api_token)
                     if parse_error:
                         failures.append({"code": code, "error": parse_error})
                         continue
