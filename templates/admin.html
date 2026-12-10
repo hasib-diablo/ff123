@@ -437,7 +437,7 @@ body::before{background:radial-gradient(ellipse 70% 50% at 50% 0%,rgba(167,139,2
         <div class="card-body">
             <div class="info"><i class="fa-solid fa-circle-info"></i><span>Coupon Codes section থেকে code import করলেই প্রতিটি code-এর আগে https:// বসিয়ে VPlink short link তৈরি হবে। এখানে আলাদা Task URL দিতে হবে না। VPlink-এ completion যাচাই করে Pending task approve করুন।</span></div>
         </div>
-        <div class="card-head"><div class="card-title">Link Inventory</div><button class="btn" type="button" onclick="loadVPlinks()"><i class="fa-solid fa-rotate"></i> Refresh</button></div>
+        <div class="card-head"><div class="card-title">Link Inventory</div><div class="row"><button class="btn" type="button" onclick="loadVPlinks()"><i class="fa-solid fa-rotate"></i> Refresh</button><button class="btn danger" type="button" onclick="clearOldTasks()"><i class="fa-solid fa-trash"></i> Clear Old Tasks</button></div></div>
         <div class="scroll" id="drop-links-box"><div class="empty">Loading VPlink links...</div></div>
         <div class="card-head"><div class="card-title">Pending User Tasks</div></div>
         <div class="scroll" id="drop-pending-box"><div class="empty">Loading pending tasks...</div></div>
@@ -874,6 +874,16 @@ async function addVPlinks(){
         if(d.added)document.getElementById("drop-links-input").value="";
         loadVPlinks();
     }catch(e){msg.className="msg err";msg.textContent="Network error";}
+}
+async function clearOldTasks(){
+    if(!(await adminConfirm("Clear all old tasks","Remove all task links and pending user task assignments? User credits and redeemed coupons will be preserved.")))return;
+    try{
+        const r=await fetch("/api/admin/tasks/clear-old",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+        const d=await r.json();
+        if(!d.ok){toast(d.error||"Could not clear tasks","error");return;}
+        toast("Old tasks cleared. Credits and redeemed coupons preserved.","success");
+        loadVPlinks();loadStats();
+    }catch(e){toast("Network error while clearing tasks","error");}
 }
 async function deleteVPlink(id){
     if(!(await adminConfirm("Delete unused link","Remove this available VPlink URL?")))return;
