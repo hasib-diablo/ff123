@@ -4080,11 +4080,13 @@ def _parse_vplink_response(raw_text: str) -> Tuple[str, str]:
 
 
 async def _vplink_shorten(session: aiohttp.ClientSession, destination: str, api_token: str) -> Tuple[str, str]:
-    """Call VPlink consistently, supporting raw text, JSON and redirect responses."""
+    """Submit VPlink's Quick Link form using POST (GET returns the HTML form)."""
     try:
-        async with session.get(
+        async with session.post(
             "https://vplink.in/st",
-            params={"api": api_token, "url": destination},
+            params={"api": api_token},
+            data={"url": destination},
+            headers={"Accept": "text/plain, application/json, */*"},
             allow_redirects=False
         ) as response:
             body = (await response.text()).strip()
@@ -4093,10 +4095,17 @@ async def _vplink_shorten(session: aiohttp.ClientSession, destination: str, api_
                 short_url, error = _parse_vplink_response(location or body)
                 if not error:
                     return short_url, ""
-                return "", f"VPlink redirected (HTTP {response.status}) but gave no valid short URL. {error}"
+                return "", f"VPlink POST redirected (HTTP {response.status}) without a short URL. {error}"
             if response.status != 200:
                 return "", f"VPlink returned HTTP {response.status}: {body[:180]}"
-            return _parse_vplink_response(body)
+            short_url, error = _parse_vplink_response(body)
+            if not error:
+                return short_url, ""
+            # Some Quick Link versions return an HTML form page when the form
+            # is not accepted. Do not mistake that page for a successful link.
+            if "<html" in body.lower() or "<form" in body.lower():
+                return "", "VPlink returned its HTML Quick Link form instead of a short URL. Check that the Quick Link/API token is valid and that the POST field is named 'url'."
+            return "", error
     except asyncio.TimeoutError:
         return "", "VPlink API request timed out"
     except Exception as exc:
