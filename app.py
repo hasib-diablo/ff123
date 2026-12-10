@@ -4080,32 +4080,21 @@ def _parse_vplink_response(raw_text: str) -> Tuple[str, str]:
 
 
 async def _vplink_shorten(session: aiohttp.ClientSession, destination: str, api_token: str) -> Tuple[str, str]:
-    """Submit VPlink's Quick Link form using POST (GET returns the HTML form)."""
+    """Use VPlink's direct Developers API endpoint (GET /api)."""
     try:
-        async with session.post(
-            "https://vplink.in/st",
-            params={"api": api_token},
-            data={"url": destination},
-            headers={"Accept": "text/plain, application/json, */*"},
-            allow_redirects=False
+        async with session.get(
+            "https://vplink.in/api",
+            params={"api": api_token, "url": destination},
+            headers={"Accept": "application/json, text/plain, */*"},
+            allow_redirects=True
         ) as response:
             body = (await response.text()).strip()
-            if 300 <= response.status < 400:
-                location = str(response.headers.get("Location") or "").strip()
-                short_url, error = _parse_vplink_response(location or body)
-                if not error:
-                    return short_url, ""
-                return "", f"VPlink POST redirected (HTTP {response.status}) without a short URL. {error}"
             if response.status != 200:
-                return "", f"VPlink returned HTTP {response.status}: {body[:180]}"
+                return "", f"VPlink API returned HTTP {response.status}: {body[:180]}"
             short_url, error = _parse_vplink_response(body)
-            if not error:
-                return short_url, ""
-            # Some Quick Link versions return an HTML form page when the form
-            # is not accepted. Do not mistake that page for a successful link.
-            if "<html" in body.lower() or "<form" in body.lower():
-                return "", "VPlink returned its HTML Quick Link form instead of a short URL. Check that the Quick Link/API token is valid and that the POST field is named 'url'."
-            return "", error
+            if error:
+                return "", error
+            return short_url, ""
     except asyncio.TimeoutError:
         return "", "VPlink API request timed out"
     except Exception as exc:
