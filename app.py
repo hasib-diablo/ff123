@@ -2883,11 +2883,11 @@ async def api_redeem(request):
     coupon_matches_task = (
         (task_id and str(task.get("task_id") or "") == task_id)
         or (str(task.get("coupon_code") or "").strip().upper() == code)
-        or (coupon.get("source") == "arolinks_coupon" and task_is_active
+        or (coupon.get("source") == "vplink_coupon" and task_is_active
             and (not assigned_to or assigned_to == username))
     )
 
-    # A successful AroLinks coupon redemption is the user's completion signal.
+    # A successful VPlink coupon redemption is the user's completion signal.
     # Older generated coupons may not contain assigned_to/task_id metadata.
     task_reset = bool(task_is_active and coupon_matches_task)
     if task_reset:
@@ -3690,7 +3690,7 @@ async def api_clan_reset_baseline(request):
 
 
 
-# ==================== DROPLINK TASK REWARDS ====================
+# ==================== VPlink TASK REWARDS ====================
 _task_pool_lock = asyncio.Lock()
 
 def _load_task_links():
@@ -3710,7 +3710,7 @@ def _save_task_links(items):
 
 def _reconcile_task_link_pool(links=None, coupons=None):
     """
-    Recover AroLinks task inventory from the authoritative coupon records.
+    Recover VPlink task inventory from the authoritative coupon records.
     This repairs deployments where coupons.json survived but task_links.json
     was missing, empty, or only partially written.
     """
@@ -3736,7 +3736,7 @@ def _reconcile_task_link_pool(links=None, coupons=None):
             continue
         code = str(raw_code).strip().upper()
         short_url = str(coupon.get("short_url") or "").strip()
-        if not short_url or coupon.get("source") != "arolinks_coupon":
+        if not short_url or coupon.get("source") != "vplink_coupon":
             continue
 
         existing = by_code.get(code) or by_url.get(short_url)
@@ -3749,7 +3749,7 @@ def _reconcile_task_link_pool(links=None, coupons=None):
                 existing["destination_url"] = coupon["destination_url"]
                 changed = True
             if not existing.get("provider"):
-                existing["provider"] = "arolinks"
+                existing["provider"] = "vplink"
                 changed = True
             by_code[code] = existing
             by_url[short_url] = existing
@@ -3871,14 +3871,14 @@ async def api_user_task_get(request):
             recoverable = sum(
                 1 for value in coupons.values()
                 if isinstance(value, dict)
-                and value.get("source") == "arolinks_coupon"
+                and value.get("source") == "vplink_coupon"
                 and value.get("short_url")
                 and not value.get("used_by")
                 and not value.get("assigned_to")
             )
             return aiohttp.web.json_response({
                 "ok": False,
-                "error": "No available AroLinks tasks. Admin must import coupon codes successfully first.",
+                "error": "No available VPlink tasks. Admin must import coupon codes successfully first.",
                 "available_tasks": 0,
                 "recoverable_coupon_links": recoverable
             })
@@ -3902,19 +3902,13 @@ async def api_admin_task_links_add(request):
     s = _current_user(request)
     if not s or not s.get("is_admin"):
         return aiohttp.web.json_response({"ok": False, "error": "Unauthorized"}, status=401)
-
-    api_token = (os.environ.get("VPLINK_API_TOKEN") or os.environ.get("AROLINKS_API_TOKEN") or "").strip()
+    api_token = (os.environ.get("VPLINK_API_TOKEN") or "").strip()
     if not api_token:
-        return aiohttp.web.json_response({
-            "ok": False,
-            "error": "VPLINK_API_TOKEN is not configured in hosting Environment Variables."
-        }, status=503)
-
+        return aiohttp.web.json_response({"ok": False, "error": "VPLINK_API_TOKEN is not configured in hosting Environment Variables."}, status=503)
     try:
         body = await request.json()
     except Exception:
         return aiohttp.web.json_response({"ok": False, "error": "Invalid JSON request"}, status=400)
-
     raw = body.get("urls", body.get("text", ""))
     values = raw if isinstance(raw, list) else str(raw).splitlines()
     destinations = []
@@ -3925,66 +3919,33 @@ async def api_admin_task_links_add(request):
         if not re.match(r"^https?://", url, re.I):
             return aiohttp.web.json_response({"ok": False, "error": "Every destination URL must start with http:// or https://"})
         destinations.append(url)
-
     if not destinations:
         return aiohttp.web.json_response({"ok": False, "error": "Paste at least one destination URL"})
-
-    added = 0
-    failures = []
+    added, failures = 0, []
     timeout = aiohttp.ClientTimeout(total=25)
     async with _task_pool_lock:
         links = _load_task_links()
         known_destinations = {x.get("destination_url") for x in links if x.get("destination_url")}
-        known_short_urls = {x.get("url") for x in links}
+        known_short_urls = {x.get("url") for x in links if x.get("url")}
         async with aiohttp.ClientSession(timeout=timeout) as session:
             for destination in destinations:
                 if destination in known_destinations:
                     continue
-                try:
-                    async with session.get(
-                        "https://vplink.in/st",
-                        params={"api": api_token, "url": destination},
-                        allow_redirects=True
-                    ) as response:
-                        if response.status != 200:
-                            failures.append({"url": destination, "error": f"VPlink returned HTTP {response.status}"})
-                            continue
-                        result = await response.json(content_type=None)
-                    if not isinstance(result, dict) or result.get("status") != "success":
-                        message = result.get("message", "VPlink could not shorten this URL") if isinstance(result, dict) else "Invalid DropLink API response"
-                        failures.append({"url": destination, "error": str(message)[:240]})
-                        continue
-                    short_url = str(result.get("shortenedUrl") or "").strip()
-                    if not re.match(r"^https://vplink\.in/", short_url, re.I):
-                        failures.append({"url": destination, "error": "DropLink returned an invalid shortened URL"})
-                        continue
-                    if short_url in known_short_urls:
-                        continue
-                    links.append({
-                        "id": secrets.token_hex(8),
-                        "url": short_url,
-                        "destination_url": destination,
-                        "provider": "vplink",
-                        "status": "available",
-                        "created_at": time.time()
-                    })
-                    known_destinations.add(destination)
-                    known_short_urls.add(short_url)
-                    added += 1
-                except asyncio.TimeoutError:
-                    failures.append({"url": destination, "error": "DropLink API request timed out"})
-                except Exception as exc:
-                    failures.append({"url": destination, "error": f"DropLink API error: {str(exc)[:180]}"})
-
+                short_url, error = await _vplink_shorten(session, destination, api_token)
+                if error:
+                    failures.append({"url": destination, "error": error})
+                    continue
+                if short_url in known_short_urls:
+                    continue
+                links.append({"id": secrets.token_hex(8), "url": short_url, "destination_url": destination,
+                              "provider": "vplink", "status": "available", "created_at": time.time()})
+                known_destinations.add(destination)
+                known_short_urls.add(short_url)
+                added += 1
         if added:
             _save_task_links(links)
-
-    return aiohttp.web.json_response({
-        "ok": added > 0 or not failures,
-        "added": added,
-        "total": len(links),
-        "failed": failures
-    })
+    return aiohttp.web.json_response({"ok": added > 0 or not failures, "added": added,
+                                      "total": len(links), "failed": failures})
 
 async def api_admin_task_links_delete(request):
     s = _current_user(request)
@@ -4021,13 +3982,13 @@ async def api_admin_task_approve(request):
         if not item:
             return aiohttp.web.json_response({"ok": False, "error": "Assigned link record not found"})
         coupons = load_coupons()
-        # The coupon is paired with this exact AroLinks short URL at import time.
+        # The coupon is paired with this exact VPlink short URL at import time.
         code = str(item.get("coupon_code") or "").strip().upper()
         coupon = coupons.get(code)
         if not coupon or coupon.get("used_by") or coupon.get("assigned_to"):
             return aiohttp.web.json_response({
                 "ok": False,
-                "error": "The coupon paired with this AroLinks link is missing or already assigned."
+                "error": "The coupon paired with this VPlink link is missing or already assigned."
             }, status=409)
         coupon["assigned_to"] = username
         coupon["task_id"] = task_id
@@ -4095,7 +4056,7 @@ def _parse_vplink_response(raw_text: str) -> Tuple[str, str]:
             or payload.get("shortUrl") or payload.get("shortened_url")
             or payload.get("url") or ""
         ).strip().strip('"').strip("'")
-    match = re.search(r"https?://vplink\\.in/[A-Za-z0-9_-]+", raw, re.I)
+    match = re.search(r"https?://vplink\.in/[A-Za-z0-9_-]+", raw, re.I)
     if not match:
         return "", "VPlink did not return a short URL. Response: " + raw[:160]
     short_url = match.group(0).rstrip(".,;)")
@@ -4138,7 +4099,7 @@ async def api_admin_create_coupon(request):
     except (ValueError, TypeError):
         return aiohttp.web.json_response({"ok": False, "error": "Invalid credits or quantity"})
 
-    api_token = (os.environ.get("VPLINK_API_TOKEN") or os.environ.get("AROLINKS_API_TOKEN") or "").strip()
+    api_token = (os.environ.get("VPLINK_API_TOKEN") or "").strip()
     if not api_token:
         return aiohttp.web.json_response({"ok": False, "error": "VPLINK_API_TOKEN is not configured in hosting Environment Variables."}, status=503)
 
@@ -4168,7 +4129,7 @@ async def api_admin_create_coupon(request):
                         continue
                     coupons[code] = {
                         "credits": credits, "created": now_t, "used_by": None,
-                        "source": "arolinks_coupon", "status": "unused",
+                        "source": "vplink_coupon", "status": "unused",
                         "destination_url": destination, "short_url": short_url
                     }
                     links.append({
@@ -4229,7 +4190,7 @@ async def api_admin_import_coupons(request):
     if len(lines) > 2000:
         return aiohttp.web.json_response({"ok": False, "error": "Maximum 2000 codes per import"})
 
-    api_token = (os.environ.get("VPLINK_API_TOKEN") or os.environ.get("AROLINKS_API_TOKEN") or "").strip()
+    api_token = (os.environ.get("VPLINK_API_TOKEN") or "").strip()
     if not api_token:
         return aiohttp.web.json_response({
             "ok": False,
@@ -4273,7 +4234,7 @@ async def api_admin_import_coupons(request):
 
                     coupons[code] = {
                         "credits": credits, "created": now_t, "used_by": None,
-                        "source": "arolinks_coupon", "status": "unused",
+                        "source": "vplink_coupon", "status": "unused",
                         "destination_url": destination, "short_url": short_url
                     }
                     links.append({
