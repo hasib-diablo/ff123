@@ -520,7 +520,21 @@ def load_coupons() -> dict:
         return default_coupons
     try:
         with open(COUPONS_FILE, "r", encoding="utf-8") as f:
-            return json.load(f)
+            data = json.load(f)
+        if not isinstance(data, dict):
+            return {}
+        # Preserve existing VPlink coupons created by the previous app version.
+        migrated = False
+        for coupon in data.values():
+            if not isinstance(coupon, dict):
+                continue
+            short_url = str(coupon.get("short_url") or "").lower()
+            if short_url.startswith("https://vplink.in/") and coupon.get("source") != "vplink_coupon":
+                coupon["source"] = "vplink_coupon"
+                migrated = True
+        if migrated:
+            save_coupons(data)
+        return data
     except Exception:
         return {}
 
