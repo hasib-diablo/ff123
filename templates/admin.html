@@ -323,8 +323,11 @@ body::before{background:radial-gradient(ellipse 70% 50% at 50% 0%,rgba(167,139,2
             <div><div class="lg-title">ADMIN PANEL</div><div class="lg-sub">Master Access</div></div>
         </div>
         <form onsubmit="submitPw(event)">
+            <div class="field" style="margin:0 0 8px">
+                <label for="pw" style="display:block;margin:0 0 7px;color:#d8cfbc;font-size:10px;font-weight:800;letter-spacing:1.4px">ADMIN PASSWORD</label>
+            </div>
             <div class="lg-field"><i class="fa-solid fa-lock"></i>
-                <input id="pw" type="password" placeholder="ADMIN PASSWORD" autocomplete="current-password" required aria-label="Admin password">
+                <input id="pw" name="password" type="password" placeholder="Enter admin password" autocomplete="current-password" required aria-label="Admin password">
                 <button class="password-toggle" id="pw-toggle" type="button" aria-label="Show password" aria-pressed="false"><i class="fa-solid fa-eye"></i></button>
             </div>
             <div id="lg-err" class="lg-err" role="alert" aria-live="polite"></div>
