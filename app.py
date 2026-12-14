@@ -75,7 +75,7 @@ from guest_generator import AccountGenerator, build_login_and_data_payloads
 # ==================== CONFIGURATION ====================
 CURRENT_DIR = os.environ.get("DIABLO_BASE_DIR") or os.path.dirname(os.path.abspath(__file__))
 WEB_HOST = os.environ.get("DIABLO_WEB_HOST", "0.0.0.0")
-WEB_PORT = int(os.environ.get("PORT", 20000))
+WEB_PORT = int(os.environ.get("PORT", 25067))
 
 # Mount a Railway Volume at /data and set DATA_DIR=/data.
 # This keeps user accounts, passwords, credits, coupons and squad files across deploys.
